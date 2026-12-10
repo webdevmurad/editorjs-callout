@@ -197,7 +197,7 @@ export class ColoredInfoBlock {
             return {
                 id: toolsContent.getAttribute('id'),
                 code: toolsContent.getAttribute('id-code'),
-                text: toolsContent.querySelector(`.${styles.ceColoredBlockBody}`)?.innerHTML,
+                text: toolsContent.querySelector(`.${styles.ceColoredBlockText}`)?.innerHTML ?? '',
             }
         }
     }
