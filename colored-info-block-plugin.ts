@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify'
 import { coloredInfoBlockIcon } from './assets/blockIcon'
 import { BLOCKS_SECTION } from './sections'
 import styles from './сolored-info-block.module.scss'
@@ -59,7 +60,7 @@ export class ColoredInfoBlock {
         }
 
         newData.id = data.id || null
-        newData.text = data.text || ''
+        newData.text = typeof data.text === 'string' ? data.text : ''
         newData.code = data.code || this.defaultInfoBlock.id
 
         return newData
@@ -74,7 +75,13 @@ export class ColoredInfoBlock {
 
         const selectBlock = this.getSelectedData(this._data.code)
 
-        TAG.innerHTML = this._data.text || ''
+        TAG.innerHTML = DOMPurify.sanitize(this._data.text, {
+            ALLOWED_TAGS: ['a', 'b', 'br', 'div', 'em', 'i', 'span', 'strong'],
+            ALLOWED_ATTR: [],
+            ADD_ATTR: (name, tag) => tag === 'a' && name === 'href',
+            ALLOW_ARIA_ATTR: false,
+            ALLOW_DATA_ATTR: false,
+        })
 
         if(this._data.code && selectBlock !== undefined) {
             WRAP.classList.add(selectBlock.class)
