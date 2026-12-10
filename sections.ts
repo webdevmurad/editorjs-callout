@@ -1,5 +1,5 @@
 import { sectionIcons } from './assets/blockIcon'
-import styles from './colored-info-block.module.css'
+import styles from './callout-block.module.css'
 
 export const BLOCKS_SECTION = [
     {
