@@ -1,0 +1,60 @@
+# Callout Block for Editor.js
+
+Add notes, tips, warnings, examples, and prohibitions to Editor.js. Each block has a selectable appearance, an editable plain-text title, and a body that supports basic formatting and links.
+
+## Install
+
+Install the package from GitHub into an app that bundles ES modules and CSS. Editor.js is a peer dependency. The plugin installs DOMPurify as a runtime dependency.
+
+```sh
+npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git
+```
+
+The GitHub install builds the package from source. Use Node.js 20.19+ on the 20.x line, or 22.12 and later. The example below was tested with Editor.js 2.31.7.
+
+## Use with Editor.js
+
+Add an editor holder to the page:
+
+```html
+<div id="editorjs"></div>
+```
+
+Register the block and import its stylesheet in your application entry point:
+
+```js
+import EditorJS from '@editorjs/editorjs'
+import { CalloutBlock, CALLOUT_BLOCK_TYPE } from 'editorjs-callout'
+import 'editorjs-callout/style.css'
+
+const editor = new EditorJS({
+    holder: 'editorjs',
+    tools: {
+        [CALLOUT_BLOCK_TYPE]: {
+            class: CalloutBlock,
+            inlineToolbar: ['bold', 'italic', 'link'],
+            config: { placeholder: 'Write a callout…' },
+        },
+    },
+    data: {
+        blocks: [
+            {
+                type: CALLOUT_BLOCK_TYPE,
+                data: {
+                    code: 'tip',
+                    title: 'Before you publish',
+                    text: 'Save a <b>backup</b> of your draft.',
+                },
+            },
+        ],
+    },
+})
+```
+
+The tool key is `calloutBlock`. In saved JSON, `data.code` is one of `note`, `tip`, `warning`, `example`, or `prohibition`. An empty or unknown code uses `note`. The optional `data.title` overrides the default title. Clearing it restores the title for the selected variant. The block cleans `data.text` when loading and saving, and supports Editor.js read-only mode.
+
+TypeScript users can also import `CalloutBlockConfig` and `CalloutBlockData` from `editorjs-callout`.
+
+## Build from a local clone
+
+Run `npm ci` to install the locked dependencies and build the package. To rebuild after changing the source, run `npm run build`. The JavaScript, TypeScript declarations, and stylesheet are written to `dist/`. Use `npm pack` to create a tarball you can install in another project.
