@@ -4,7 +4,7 @@ function blockIcon(shape: string): string {
         stroke-linejoin="round" aria-hidden="true">${shape}</svg>`
 }
 
-export const coloredInfoBlockIcon = blockIcon('<circle cx="10" cy="10" r="7"/><path d="M10 9v4m0-6h.01"/>')
+export const calloutBlockIcon = blockIcon('<circle cx="10" cy="10" r="7"/><path d="M10 9v4m0-6h.01"/>')
 
 export const sectionIcons = {
     note: blockIcon(

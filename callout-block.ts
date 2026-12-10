@@ -1,9 +1,12 @@
 import type { BlockToolConstructorOptions, MenuConfig } from '@editorjs/editorjs'
 import DOMPurify from 'dompurify'
 
-import { coloredInfoBlockIcon } from './assets/blockIcon'
+import { calloutBlockIcon } from './assets/blockIcon'
 import { BLOCKS_SECTION } from './sections'
-import styles from './colored-info-block.module.css'
+import styles from './callout-block.module.css'
+
+// Keep the tool key used by existing Editor.js documents.
+export const CALLOUT_BLOCK_TYPE = 'coloredInfoBlock'
 
 type InfoBlockData = {
     id?: string | null
@@ -17,14 +20,14 @@ type InfoBlockConfig = {
 
 type Section = (typeof BLOCKS_SECTION)[number]
 
-export class ColoredInfoBlock {
+export class CalloutBlock {
     private readonly readOnly: boolean
     private readonly element: HTMLDivElement
 
     static get toolbox() {
         return {
-            icon: coloredInfoBlockIcon,
-            title: 'Colored Info Block',
+            icon: calloutBlockIcon,
+            title: 'Callout Block',
         }
     }
 
