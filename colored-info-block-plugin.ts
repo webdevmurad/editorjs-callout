@@ -1,3 +1,4 @@
+import type { MenuConfig } from '@editorjs/editorjs'
 import DOMPurify from 'dompurify'
 import { coloredInfoBlockIcon } from './assets/blockIcon'
 import { BLOCKS_SECTION } from './sections'
@@ -17,9 +18,7 @@ const generateId = () => {
 export class ColoredInfoBlock {
     private api: any
     private readOnly: any
-    private _CSS: any
     private _data: any
-    private settingsButtons: any
     private defaultBlock: any
     private _element: any
     private _settings: any
@@ -28,18 +27,9 @@ export class ColoredInfoBlock {
         this.api = api
         this.readOnly = readOnly
 
-        this._CSS = {
-            block: this.api.styles.block,
-            settingsButton: this.api.styles.settingsButton,
-            settingsButtonActive: this.api.styles.settingsButtonActive,
-            wrapper: styles.ceColoredBlock,
-        }
-
         this._settings = config
 
         this._data = this.normalizeData(data)
-
-        this.settingsButtons = []
 
         this.defaultBlock = BLOCKS_SECTION[0]
 
@@ -108,7 +98,7 @@ export class ColoredInfoBlock {
         WRAP.appendChild(BLOCK_HEADER)
         WRAP.appendChild(BLOCK_BODY)
 
-        WRAP.classList.add(this._CSS.wrapper)
+        WRAP.classList.add(styles.ceColoredBlock)
 
         TAG.contentEditable = this.readOnly ? 'false' : 'true'
 
@@ -131,58 +121,32 @@ export class ColoredInfoBlock {
         }
     }
 
-    renderSettings() {
-        const holder = document.createElement('DIV')
-        const settings = document.querySelector('.ce-settings')
-        const createdSubTag = document.querySelector('.tooltip-block')
-
-        if (createdSubTag === null) {
-            const subTag = document.createElement('DIV')
-            subTag.classList.toggle('tooltip-block')
-
-            if (settings !== null) {
-                settings.appendChild(subTag)
-            }
-        }
-
-        BLOCKS_SECTION.forEach(section => {
-            const selectTypeButton = document.createElement('SPAN')
-
-
-            selectTypeButton.classList.add(styles.spanBlock)
-            selectTypeButton.style.backgroundColor = section.color
-            selectTypeButton.setAttribute('id-code', section.code)
-
-
-            selectTypeButton.addEventListener('click', () => {
-                this.selectedBlock(event)
-            })
-
-            holder.appendChild(selectTypeButton)
-
-            this.settingsButtons.push(selectTypeButton)
-        })
-
-        return holder
+    renderSettings(): MenuConfig {
+        return BLOCKS_SECTION.map(section => ({
+            name: `colored-info-${section.code}`,
+            title: section.headerText,
+            icon: section.icon,
+            isActive: () => this._element.getAttribute('id-code') === section.code,
+            closeOnActivate: true,
+            onActivate: () => this.selectedBlock(section.code),
+        }))
     }
 
-    selectedBlock(event: any) {
-        const HEADER_TITLE = document.createElement('H3')
-        const selectBlock = this.getSelectedData(event.target.getAttribute('id-code'))
+    selectedBlock(code: string) {
+        const section = this.getSelectedData(code)
+        if (section === undefined || this._element.getAttribute('id-code') === section.code) {
+            return
+        }
+
         const headerSection = this._element.querySelector(`.${styles.ceColoredBlockHeader}`)
+        const title = document.createElement('H3')
+        title.innerHTML = section.headerText
 
         this.removeClasses()
-
-        if (selectBlock !== undefined) {
-            headerSection.innerHTML = ''
-            HEADER_TITLE.innerHTML = selectBlock.headerText
-
-            this._element.setAttribute('id-code', selectBlock.code)
-            this._element.classList.add(selectBlock.class)
-
-            headerSection.insertAdjacentHTML('afterbegin', selectBlock.icon)
-            headerSection.appendChild(HEADER_TITLE)
-        }
+        this._element.setAttribute('id-code', section.code)
+        this._element.classList.add(section.class)
+        headerSection.replaceChildren(title)
+        headerSection.insertAdjacentHTML('afterbegin', section.icon)
     }
 
     getSelectedData(code: string) {
