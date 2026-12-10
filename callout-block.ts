@@ -1,4 +1,4 @@
-import type { BlockToolConstructorOptions, MenuConfig } from '@editorjs/editorjs'
+import type { BlockTool, BlockToolConstructorOptions, SanitizerConfig } from '@editorjs/editorjs'
 import DOMPurify from 'dompurify'
 
 import { calloutBlockIcon } from './assets/blockIcon'
@@ -7,14 +7,14 @@ import styles from './callout-block.module.css'
 
 export const CALLOUT_BLOCK_TYPE = 'calloutBlock'
 
-type InfoBlockData = {
+export type CalloutBlockData = {
     id?: string | null
     code?: string | null
     title?: string | null
     text?: string
 }
 
-type InfoBlockConfig = {
+export type CalloutBlockConfig = {
     placeholder?: string
 }
 
@@ -45,7 +45,7 @@ function sanitizeText(text: string): string {
     })
 }
 
-export class CalloutBlock {
+export class CalloutBlock implements BlockTool {
     private readonly readOnly: boolean
     private readonly initialTitle: string
     private readonly element: HTMLDivElement
@@ -61,10 +61,10 @@ export class CalloutBlock {
         return true
     }
 
-    static get sanitize() {
+    static get sanitize(): Record<string, SanitizerConfig> {
         return {
-            // The title is stored as plain text and rendered via value or textContent.
-            title: true,
+            // Editor.js accepts true for a plain-text field at runtime, but its type omits it.
+            title: true as unknown as SanitizerConfig,
             text: textSanitizerRules(),
         }
     }
@@ -75,7 +75,7 @@ export class CalloutBlock {
         api,
         readOnly,
         block,
-    }: BlockToolConstructorOptions<InfoBlockData, InfoBlockConfig>) {
+    }: BlockToolConstructorOptions<CalloutBlockData, CalloutBlockConfig>) {
         this.readOnly = readOnly
         this.initialTitle = typeof data?.title === 'string' ? data.title.replace(/[\r\n]+/g, ' ').trim() : ''
 
@@ -92,7 +92,7 @@ export class CalloutBlock {
         return this.element
     }
 
-    renderSettings(): MenuConfig {
+    renderSettings() {
         if (this.readOnly) {
             return []
         }
@@ -107,11 +107,7 @@ export class CalloutBlock {
         }))
     }
 
-    save(blockContent: HTMLDivElement) {
-        if (blockContent === null) {
-            return
-        }
-
+    save(blockContent: HTMLElement) {
         const content = blockContent.querySelector(`.${styles.ceColoredBlockText}`)
         const titleInput = blockContent.querySelector<HTMLInputElement>(`.${styles.ceColoredBlockTitleInput}`)
         const title = titleInput?.value.trim() ?? this.initialTitle
