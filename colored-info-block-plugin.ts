@@ -1,5 +1,6 @@
 import type { BlockToolConstructorOptions, MenuConfig } from '@editorjs/editorjs'
 import DOMPurify from 'dompurify'
+
 import { coloredInfoBlockIcon } from './assets/blockIcon'
 import { BLOCKS_SECTION } from './sections'
 import styles from './colored-info-block.module.css'
@@ -10,69 +11,25 @@ type InfoBlockData = {
     text?: string
 }
 
-type InfoBlockConfig = { placeholder?: string }
+type InfoBlockConfig = {
+    placeholder?: string
+}
+
 type Section = (typeof BLOCKS_SECTION)[number]
 
 export class ColoredInfoBlock {
+    private readonly readOnly: boolean
+    private readonly element: HTMLDivElement
+
+    static get toolbox() {
+        return {
+            icon: coloredInfoBlockIcon,
+            title: 'Colored Info Block',
+        }
+    }
+
     static get isReadOnlySupported(): boolean {
         return true
-    }
-
-    private readonly readOnly: boolean
-    private readonly _element: HTMLDivElement
-
-    constructor({ data, config, api, readOnly, block }: BlockToolConstructorOptions<InfoBlockData, InfoBlockConfig>) {
-        this.readOnly = readOnly
-
-        const section = this.getSelectedData(data?.code) ?? BLOCKS_SECTION[0]
-        const legacyId = typeof data?.id === 'string' ? data.id.trim() : ''
-        const id = legacyId && legacyId !== 'null' ? legacyId : block.id
-        const text = typeof data?.text === 'string' ? data.text : ''
-        const placeholder = readOnly ? undefined : api.i18n.t(config?.placeholder ?? '')
-        this._element = this.getTag(section, id, text, placeholder)
-    }
-
-    private getTag(section: Section, id: string, text: string, placeholder?: string): HTMLDivElement {
-        const WRAP = document.createElement('div')
-        const TAG = document.createElement('div')
-        const BLOCK_HEADER = document.createElement('div')
-        const HEADER_TITLE = document.createElement('h3')
-        const BLOCK_BODY = document.createElement('div')
-
-        TAG.innerHTML = DOMPurify.sanitize(text, {
-            ALLOWED_TAGS: ['a', 'b', 'br', 'div', 'em', 'i', 'span', 'strong'],
-            ALLOWED_ATTR: [],
-            ADD_ATTR: (name, tag) => tag === 'a' && name === 'href',
-            ALLOW_ARIA_ATTR: false,
-            ALLOW_DATA_ATTR: false,
-        })
-
-        WRAP.classList.add(styles.ceColoredBlock, section.class)
-        WRAP.setAttribute('id-code', section.code)
-        WRAP.id = id
-        HEADER_TITLE.innerHTML = section.headerText
-        BLOCK_HEADER.insertAdjacentHTML('afterbegin', section.icon)
-
-        TAG.classList.add(styles.ceColoredBlockText)
-
-        BLOCK_HEADER.appendChild(HEADER_TITLE)
-        BLOCK_HEADER.classList.add(styles.ceColoredBlockHeader)
-        BLOCK_BODY.classList.add(styles.ceColoredBlockBody)
-        BLOCK_BODY.appendChild(TAG)
-
-        WRAP.appendChild(BLOCK_HEADER)
-        WRAP.appendChild(BLOCK_BODY)
-
-        TAG.contentEditable = this.readOnly ? 'false' : 'true'
-        if (placeholder !== undefined) {
-            TAG.dataset.placeholder = placeholder
-        }
-
-        return WRAP
-    }
-
-    render() {
-        return this._element
     }
 
     static get sanitize() {
@@ -85,66 +42,132 @@ export class ColoredInfoBlock {
         }
     }
 
+    constructor({
+        data,
+        config,
+        api,
+        readOnly,
+        block,
+    }: BlockToolConstructorOptions<InfoBlockData, InfoBlockConfig>) {
+        this.readOnly = readOnly
+
+        const section = this.getSelectedData(data?.code) ?? BLOCKS_SECTION[0]
+        const legacyId = typeof data?.id === 'string' ? data.id.trim() : ''
+        const id = legacyId && legacyId !== 'null' ? legacyId : block.id
+        const text = typeof data?.text === 'string' ? data.text : ''
+        const placeholder = readOnly ? undefined : api.i18n.t(config?.placeholder ?? '')
+
+        this.element = this.createBlock(section, id, text, placeholder)
+    }
+
+    render(): HTMLDivElement {
+        return this.element
+    }
+
     renderSettings(): MenuConfig {
         if (this.readOnly) {
             return []
         }
 
-        return BLOCKS_SECTION.map(section => ({
+        return BLOCKS_SECTION.map((section) => ({
             name: `colored-info-${section.code}`,
             title: section.headerText,
             icon: section.icon,
-            isActive: () => this._element.getAttribute('id-code') === section.code,
+            isActive: () => this.element.getAttribute('id-code') === section.code,
             closeOnActivate: true,
             onActivate: () => this.selectedBlock(section.code),
         }))
     }
 
+    save(blockContent: HTMLDivElement) {
+        if (blockContent === null) {
+            return
+        }
+
+        const content = blockContent.querySelector(`.${styles.ceColoredBlockText}`)
+
+        return {
+            id: blockContent.getAttribute('id'),
+            code: blockContent.getAttribute('id-code'),
+            text: content?.innerHTML ?? '',
+        }
+    }
+
     selectedBlock(code: string) {
         const section = this.getSelectedData(code)
-        if (this.readOnly || section === undefined || this._element.getAttribute('id-code') === section.code) {
+        if (
+            this.readOnly ||
+            section === undefined ||
+            this.element.getAttribute('id-code') === section.code
+        ) {
             return
         }
 
-        const headerSection = this._element.querySelector(`.${styles.ceColoredBlockHeader}`)
-        if (!headerSection) {
+        const header = this.element.querySelector(`.${styles.ceColoredBlockHeader}`)
+        if (!header) {
             return
         }
 
-        const title = document.createElement('H3')
+        const title = document.createElement('h3')
         title.innerHTML = section.headerText
 
         this.removeClasses()
-        this._element.setAttribute('id-code', section.code)
-        this._element.classList.add(section.class)
-        headerSection.replaceChildren(title)
-        headerSection.insertAdjacentHTML('afterbegin', section.icon)
+        this.element.setAttribute('id-code', section.code)
+        this.element.classList.add(section.class)
+        header.replaceChildren(title)
+        header.insertAdjacentHTML('afterbegin', section.icon)
     }
 
     getSelectedData(code?: string | null) {
-        return BLOCKS_SECTION.find(section => section.code === code)
+        return BLOCKS_SECTION.find((section) => section.code === code)
     }
 
     removeClasses() {
-        BLOCKS_SECTION.forEach(section => {
-            this._element.classList.remove(section.class)
+        BLOCKS_SECTION.forEach((section) => {
+            this.element.classList.remove(section.class)
         })
     }
 
-    save(toolsContent: HTMLDivElement) {
-        if (toolsContent !== null) {
-            return {
-                id: toolsContent.getAttribute('id'),
-                code: toolsContent.getAttribute('id-code'),
-                text: toolsContent.querySelector(`.${styles.ceColoredBlockText}`)?.innerHTML ?? '',
-            }
-        }
-    }
+    private createBlock(
+        section: Section,
+        id: string,
+        text: string,
+        placeholder?: string,
+    ): HTMLDivElement {
+        const wrapper = document.createElement('div')
+        wrapper.classList.add(styles.ceColoredBlock, section.class)
+        wrapper.setAttribute('id-code', section.code)
+        wrapper.id = id
 
-    static get toolbox() {
-        return {
-            icon: coloredInfoBlockIcon,
-            title: 'Colored Info Block',
+        const header = document.createElement('div')
+        header.classList.add(styles.ceColoredBlockHeader)
+
+        const title = document.createElement('h3')
+        title.innerHTML = section.headerText
+        header.appendChild(title)
+        header.insertAdjacentHTML('afterbegin', section.icon)
+
+        const content = document.createElement('div')
+        content.classList.add(styles.ceColoredBlockText)
+        content.contentEditable = this.readOnly ? 'false' : 'true'
+        if (placeholder !== undefined) {
+            content.dataset.placeholder = placeholder
         }
+
+        content.innerHTML = DOMPurify.sanitize(text, {
+            ALLOWED_TAGS: ['a', 'b', 'br', 'div', 'em', 'i', 'span', 'strong'],
+            ALLOWED_ATTR: [],
+            ADD_ATTR: (name, tag) => tag === 'a' && name === 'href',
+            ALLOW_ARIA_ATTR: false,
+            ALLOW_DATA_ATTR: false,
+        })
+
+        const body = document.createElement('div')
+        body.classList.add(styles.ceColoredBlockBody)
+        body.appendChild(content)
+
+        wrapper.append(header, body)
+
+        return wrapper
     }
 }
