@@ -10,6 +10,7 @@ export const CALLOUT_BLOCK_TYPE = 'calloutBlock'
 type InfoBlockData = {
     id?: string | null
     code?: string | null
+    title?: string | null
     text?: string
 }
 
@@ -46,6 +47,7 @@ function sanitizeText(text: string): string {
 
 export class CalloutBlock {
     private readonly readOnly: boolean
+    private readonly initialTitle: string
     private readonly element: HTMLDivElement
 
     static get toolbox() {
@@ -60,7 +62,11 @@ export class CalloutBlock {
     }
 
     static get sanitize() {
-        return { text: textSanitizerRules() }
+        return {
+            // The title is stored as plain text and rendered via value or textContent.
+            title: true,
+            text: textSanitizerRules(),
+        }
     }
 
     constructor({
@@ -71,6 +77,7 @@ export class CalloutBlock {
         block,
     }: BlockToolConstructorOptions<InfoBlockData, InfoBlockConfig>) {
         this.readOnly = readOnly
+        this.initialTitle = typeof data?.title === 'string' ? data.title.replace(/[\r\n]+/g, ' ').trim() : ''
 
         const section = this.getSelectedData(data?.code) ?? BLOCKS_SECTION[0]
         const legacyId = typeof data?.id === 'string' ? data.id.trim() : ''
@@ -106,10 +113,13 @@ export class CalloutBlock {
         }
 
         const content = blockContent.querySelector(`.${styles.ceColoredBlockText}`)
+        const titleInput = blockContent.querySelector<HTMLInputElement>(`.${styles.ceColoredBlockTitleInput}`)
+        const title = titleInput?.value.trim() ?? this.initialTitle
 
         return {
             id: blockContent.getAttribute('id'),
             code: blockContent.getAttribute('id-code'),
+            ...(title ? { title } : {}),
             text: sanitizeText(content?.innerHTML ?? ''),
         }
     }
@@ -125,18 +135,17 @@ export class CalloutBlock {
         }
 
         const header = this.element.querySelector(`.${styles.ceColoredBlockHeader}`)
-        if (!header) {
+        const icon = header?.querySelector(`.${styles.ceColoredBlockIcon}`)
+        const titleInput = header?.querySelector<HTMLInputElement>(`.${styles.ceColoredBlockTitleInput}`)
+        if (!icon || !titleInput) {
             return
         }
-
-        const title = document.createElement('h3')
-        title.innerHTML = section.headerText
 
         this.removeClasses()
         this.element.setAttribute('id-code', section.code)
         this.element.classList.add(section.class)
-        header.replaceChildren(title)
-        header.insertAdjacentHTML('afterbegin', section.icon)
+        icon.innerHTML = section.icon
+        titleInput.placeholder = section.headerText
     }
 
     getSelectedData(code?: string | null) {
@@ -163,10 +172,10 @@ export class CalloutBlock {
         const header = document.createElement('div')
         header.classList.add(styles.ceColoredBlockHeader)
 
-        const title = document.createElement('h3')
-        title.innerHTML = section.headerText
-        header.appendChild(title)
-        header.insertAdjacentHTML('afterbegin', section.icon)
+        const icon = document.createElement('span')
+        icon.classList.add(styles.ceColoredBlockIcon)
+        icon.innerHTML = section.icon
+        header.append(icon, this.createTitle(section.headerText))
 
         const content = document.createElement('div')
         content.classList.add(styles.ceColoredBlockText)
@@ -184,5 +193,39 @@ export class CalloutBlock {
         wrapper.append(header, body)
 
         return wrapper
+    }
+
+    private createTitle(defaultTitle: string): HTMLHeadingElement {
+        const heading = document.createElement('h3')
+        heading.classList.add(styles.ceColoredBlockTitle)
+
+        if (this.readOnly) {
+            heading.textContent = this.initialTitle || defaultTitle
+            return heading
+        }
+
+        const input = document.createElement('input')
+        input.classList.add(styles.ceColoredBlockTitleInput)
+        input.type = 'text'
+        input.setAttribute('aria-label', 'Callout title')
+        input.placeholder = defaultTitle
+        input.value = this.initialTitle
+        input.addEventListener('blur', () => {
+            input.value = input.value.trim()
+        })
+        input.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter') {
+                return
+            }
+
+            event.stopPropagation()
+            if (!event.isComposing) {
+                event.preventDefault()
+                input.blur()
+            }
+        })
+
+        heading.appendChild(input)
+        return heading
     }
 }
