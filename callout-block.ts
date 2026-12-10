@@ -19,6 +19,31 @@ type InfoBlockConfig = {
 
 type Section = (typeof BLOCKS_SECTION)[number]
 
+function textSanitizerRules(): Record<string, Record<string, true>> {
+    return {
+        a: { href: true },
+        b: {},
+        br: {},
+        div: {},
+        em: {},
+        i: {},
+        span: {},
+        strong: {},
+    }
+}
+
+function sanitizeText(text: string): string {
+    const rules = textSanitizerRules()
+
+    return DOMPurify.sanitize(text, {
+        ALLOWED_TAGS: Object.keys(rules),
+        ALLOWED_ATTR: [],
+        ADD_ATTR: (name, tag) => rules[tag]?.[name] === true,
+        ALLOW_ARIA_ATTR: false,
+        ALLOW_DATA_ATTR: false,
+    })
+}
+
 export class CalloutBlock {
     private readonly readOnly: boolean
     private readonly element: HTMLDivElement
@@ -35,13 +60,7 @@ export class CalloutBlock {
     }
 
     static get sanitize() {
-        return {
-            br: true,
-            b: true,
-            a: true,
-            span: true,
-            i: true,
-        }
+        return { text: textSanitizerRules() }
     }
 
     constructor({
@@ -91,7 +110,7 @@ export class CalloutBlock {
         return {
             id: blockContent.getAttribute('id'),
             code: blockContent.getAttribute('id-code'),
-            text: content?.innerHTML ?? '',
+            text: sanitizeText(content?.innerHTML ?? ''),
         }
     }
 
@@ -156,13 +175,7 @@ export class CalloutBlock {
             content.dataset.placeholder = placeholder
         }
 
-        content.innerHTML = DOMPurify.sanitize(text, {
-            ALLOWED_TAGS: ['a', 'b', 'br', 'div', 'em', 'i', 'span', 'strong'],
-            ALLOWED_ATTR: [],
-            ADD_ATTR: (name, tag) => tag === 'a' && name === 'href',
-            ALLOW_ARIA_ATTR: false,
-            ALLOW_DATA_ATTR: false,
-        })
+        content.innerHTML = sanitizeText(text)
 
         const body = document.createElement('div')
         body.classList.add(styles.ceColoredBlockBody)
