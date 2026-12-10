@@ -5,8 +5,7 @@ import { calloutBlockIcon } from './assets/blockIcon'
 import { BLOCKS_SECTION } from './sections'
 import styles from './callout-block.module.css'
 
-// Keep the tool key used by existing Editor.js documents.
-export const CALLOUT_BLOCK_TYPE = 'coloredInfoBlock'
+export const CALLOUT_BLOCK_TYPE = 'calloutBlock'
 
 type InfoBlockData = {
     id?: string | null
