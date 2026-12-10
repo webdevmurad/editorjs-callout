@@ -8,11 +8,30 @@
     padding: 14px 16px;
 }
 
-.note { --accent: #2563eb; --surface: #eff6ff; }
-.tip { --accent: #15803d; --surface: #f0fdf4; }
-.warning { --accent: #b45309; --surface: #fffbeb; }
-.example { --accent: #7c3aed; --surface: #f5f3ff; }
-.prohibition { --accent: #b91c1c; --surface: #fef2f2; }
+.note {
+    --accent: #2563eb;
+    --surface: #eff6ff;
+}
+
+.tip {
+    --accent: #15803d;
+    --surface: #f0fdf4;
+}
+
+.warning {
+    --accent: #b45309;
+    --surface: #fffbeb;
+}
+
+.example {
+    --accent: #7c3aed;
+    --surface: #f5f3ff;
+}
+
+.prohibition {
+    --accent: #b91c1c;
+    --surface: #fef2f2;
+}
 
 .ceColoredBlockHeader {
     display: flex;
@@ -21,8 +40,26 @@
     color: var(--accent);
 }
 
-.ceColoredBlockHeader h3 { margin: 0; font-size: 1rem; }
-.ceColoredBlockBody { margin-top: 6px; }
-.ceColoredBlockText { min-height: 1.5em; overflow-wrap: anywhere; }
-.ceColoredBlockText:empty::before { content: attr(data-placeholder); color: #52647c; }
-.ceColoredBlockText:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.ceColoredBlockHeader h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.ceColoredBlockBody {
+    margin-top: 6px;
+}
+
+.ceColoredBlockText {
+    min-height: 1.5em;
+    overflow-wrap: anywhere;
+}
+
+.ceColoredBlockText:empty::before {
+    content: attr(data-placeholder);
+    color: #52647c;
+}
+
+.ceColoredBlockText:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
