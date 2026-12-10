@@ -1,71 +1,45 @@
-import type { MenuConfig } from '@editorjs/editorjs'
+import type { BlockToolConstructorOptions, MenuConfig } from '@editorjs/editorjs'
 import DOMPurify from 'dompurify'
 import { coloredInfoBlockIcon } from './assets/blockIcon'
 import { BLOCKS_SECTION } from './sections'
 import styles from './сolored-info-block.module.scss'
 
-const generateId = () => {
-    let s4 = () => {
-        return Math.floor((1 + Math.random()) * 0x10000)
-            .toString(16)
-            .substring(1)
-    }
-
-    //id возвращается в формате 'aaaaaaaa'-'aaaa'-'aaaa'-'aaaa'-'aaaaaaaaaaaa'
-    return s4() + s4() + '-' + s4() + '-' + s4() + '-' + s4() + '-' + s4() + s4() + s4()
+type InfoBlockData = {
+    id?: string | null
+    code?: string | null
+    text?: string
 }
 
-export class ColoredInfoBlock {
-    private api: any
-    private readOnly: any
-    private _data: any
-    private defaultBlock: any
-    private _element: any
-    private _settings: any
+type InfoBlockConfig = { placeholder?: string }
+type Section = (typeof BLOCKS_SECTION)[number]
 
-    constructor({ data, config, api, readOnly }: any) {
-        this.api = api
+export class ColoredInfoBlock {
+    static get isReadOnlySupported(): boolean {
+        return true
+    }
+
+    private readonly readOnly: boolean
+    private readonly _element: HTMLDivElement
+
+    constructor({ data, config, api, readOnly, block }: BlockToolConstructorOptions<InfoBlockData, InfoBlockConfig>) {
         this.readOnly = readOnly
 
-        this._settings = config
-
-        this._data = this.normalizeData(data)
-
-        this.defaultBlock = BLOCKS_SECTION[0]
-
-        this._element = this.getTag()
+        const section = this.getSelectedData(data?.code) ?? BLOCKS_SECTION[0]
+        const legacyId = typeof data?.id === 'string' ? data.id.trim() : ''
+        const id = legacyId && legacyId !== 'null' ? legacyId : block.id
+        const text = typeof data?.text === 'string' ? data.text : ''
+        const placeholder = readOnly ? undefined : api.i18n.t(config?.placeholder ?? '')
+        this._element = this.getTag(section, id, text, placeholder)
     }
 
-    normalizeData(data: any) {
-        type NewData = {
-            id: number | null
-            text: string
-            code: string | number
-        }
+    private getTag(section: Section, id: string, text: string, placeholder?: string): HTMLDivElement {
+        const WRAP = document.createElement('div')
+        const TAG = document.createElement('div')
+        const BLOCK_HEADER = document.createElement('div')
+        const HEADER_TITLE = document.createElement('h3')
+        const BLOCK_BODY = document.createElement('div')
 
-        const newData = <NewData>{}
-
-        if (typeof data !== 'object') {
-            data = {}
-        }
-
-        newData.id = data.id || null
-        newData.text = typeof data.text === 'string' ? data.text : ''
-        newData.code = data.code || this.defaultInfoBlock.id
-
-        return newData
-    }
-
-    getTag() {
-        const WRAP = document.createElement('DIV')
-        const TAG = document.createElement('DIV')
-        const BLOCK_HEADER = document.createElement('DIV')
-        const HEADER_TITLE = document.createElement('H3')
-        const BLOCK_BODY = document.createElement('DIV')
-
-        const selectBlock = this.getSelectedData(this._data.code)
-
-        TAG.innerHTML = DOMPurify.sanitize(this._data.text, {
+        TAG.innerHTML = DOMPurify.sanitize(text, {
             ALLOWED_TAGS: ['a', 'b', 'br', 'div', 'em', 'i', 'span', 'strong'],
             ALLOWED_ATTR: [],
             ADD_ATTR: (name, tag) => tag === 'a' && name === 'href',
@@ -73,36 +47,26 @@ export class ColoredInfoBlock {
             ALLOW_DATA_ATTR: false,
         })
 
-        if(this._data.code && selectBlock !== undefined) {
-            WRAP.classList.add(selectBlock.class)
-            WRAP.setAttribute('id-code', selectBlock.code)
-            WRAP.setAttribute('id', this._data.id)
-            HEADER_TITLE.innerHTML = selectBlock.headerText
-            BLOCK_HEADER.insertAdjacentHTML('afterbegin', selectBlock.icon)
-        } else {
-            WRAP.classList.add(this.defaultBlock.class)
-            WRAP.setAttribute('id-code', this.defaultBlock.code)
-            WRAP.setAttribute('id', generateId())
-            HEADER_TITLE.innerHTML = this.defaultBlock.headerText
-            BLOCK_HEADER.insertAdjacentHTML('afterbegin', this.defaultBlock.icon)
-        }
+        WRAP.classList.add(styles.ceColoredBlock, section.class)
+        WRAP.setAttribute('id-code', section.code)
+        WRAP.id = id
+        HEADER_TITLE.innerHTML = section.headerText
+        BLOCK_HEADER.insertAdjacentHTML('afterbegin', section.icon)
 
         TAG.classList.add(styles.ceColoredBlockText)
 
         BLOCK_HEADER.appendChild(HEADER_TITLE)
         BLOCK_HEADER.classList.add(styles.ceColoredBlockHeader)
-
         BLOCK_BODY.classList.add(styles.ceColoredBlockBody)
         BLOCK_BODY.appendChild(TAG)
 
         WRAP.appendChild(BLOCK_HEADER)
         WRAP.appendChild(BLOCK_BODY)
 
-        WRAP.classList.add(styles.ceColoredBlock)
-
         TAG.contentEditable = this.readOnly ? 'false' : 'true'
-
-        TAG.dataset.placeholder = this.api.i18n.t(this._settings.placeholder || '')
+        if (placeholder !== undefined) {
+            TAG.dataset.placeholder = placeholder
+        }
 
         return WRAP
     }
@@ -122,6 +86,10 @@ export class ColoredInfoBlock {
     }
 
     renderSettings(): MenuConfig {
+        if (this.readOnly) {
+            return []
+        }
+
         return BLOCKS_SECTION.map(section => ({
             name: `colored-info-${section.code}`,
             title: section.headerText,
@@ -134,11 +102,15 @@ export class ColoredInfoBlock {
 
     selectedBlock(code: string) {
         const section = this.getSelectedData(code)
-        if (section === undefined || this._element.getAttribute('id-code') === section.code) {
+        if (this.readOnly || section === undefined || this._element.getAttribute('id-code') === section.code) {
             return
         }
 
         const headerSection = this._element.querySelector(`.${styles.ceColoredBlockHeader}`)
+        if (!headerSection) {
+            return
+        }
+
         const title = document.createElement('H3')
         title.innerHTML = section.headerText
 
@@ -149,7 +121,7 @@ export class ColoredInfoBlock {
         headerSection.insertAdjacentHTML('afterbegin', section.icon)
     }
 
-    getSelectedData(code: string) {
+    getSelectedData(code?: string | null) {
         return BLOCKS_SECTION.find(section => section.code === code)
     }
 
@@ -157,10 +129,6 @@ export class ColoredInfoBlock {
         BLOCKS_SECTION.forEach(section => {
             this._element.classList.remove(section.class)
         })
-    }
-
-    get defaultInfoBlock() {
-        return BLOCKS_SECTION[0]
     }
 
     save(toolsContent: HTMLDivElement) {
