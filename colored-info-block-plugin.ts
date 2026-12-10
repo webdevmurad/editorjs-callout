@@ -2,7 +2,7 @@ import type { BlockToolConstructorOptions, MenuConfig } from '@editorjs/editorjs
 import DOMPurify from 'dompurify'
 import { coloredInfoBlockIcon } from './assets/blockIcon'
 import { BLOCKS_SECTION } from './sections'
-import styles from './сolored-info-block.module.scss'
+import styles from './colored-info-block.module.css'
 
 type InfoBlockData = {
     id?: string | null
