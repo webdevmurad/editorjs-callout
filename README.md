@@ -2,6 +2,10 @@
 
 Add notes, tips, warnings, examples, and prohibitions to Editor.js. Each block has a selectable appearance, an editable plain-text title, and a body that supports basic formatting and links.
 
+> **Project history**
+>
+> Originally written in 2022 for [Kalimat](https://kalimat.io/). The plugin was later refined with the help of OpenAI Codex.
+
 ![Callout Block demo showing variant selection, title editing, JSON export and reload, and read-only mode](assets/callout-block-demo.gif)
 
 ## Install
