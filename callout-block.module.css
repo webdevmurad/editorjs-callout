@@ -1,0 +1,88 @@
+.ceColoredBlock {
+    --accent: #2563eb;
+    --surface: #eff6ff;
+    border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+    border-inline-start: 4px solid var(--accent);
+    border-radius: 10px;
+    background: var(--surface);
+    padding: 14px 16px;
+}
+
+.note {
+    --accent: #2563eb;
+    --surface: #eff6ff;
+}
+
+.tip {
+    --accent: #15803d;
+    --surface: #f0fdf4;
+}
+
+.warning {
+    --accent: #b45309;
+    --surface: #fffbeb;
+}
+
+.example {
+    --accent: #7c3aed;
+    --surface: #f5f3ff;
+}
+
+.prohibition {
+    --accent: #b91c1c;
+    --surface: #fef2f2;
+}
+
+.ceColoredBlockHeader {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent);
+}
+
+.ceColoredBlockIcon {
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.ceColoredBlockTitle {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.ceColoredBlockTitleInput {
+    width: 100%;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+
+.ceColoredBlockTitleInput::placeholder {
+    color: inherit;
+    opacity: 1;
+}
+
+.ceColoredBlockBody {
+    margin-top: 6px;
+}
+
+.ceColoredBlockText {
+    min-height: 1.5em;
+    overflow-wrap: anywhere;
+}
+
+.ceColoredBlockText:empty::before {
+    content: attr(data-placeholder);
+    color: #52647c;
+}
+
+.ceColoredBlockTitleInput:focus-visible,
+.ceColoredBlockText:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
