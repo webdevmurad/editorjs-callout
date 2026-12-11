@@ -6,10 +6,10 @@ Add notes, tips, warnings, examples, and prohibitions to Editor.js. Each block h
 
 ## Install
 
-Install the package from GitHub into an app that bundles ES modules and CSS. Editor.js is a peer dependency. The plugin installs DOMPurify as a runtime dependency.
+Install [v0.1.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.1.0) from GitHub into an app that bundles ES modules and CSS. Editor.js is a peer dependency. The plugin installs DOMPurify as a runtime dependency.
 
 ```sh
-npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git
+npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.1.0
 ```
 
 The GitHub install builds the package from source. Use Node.js 20.19+ on the 20.x line, or 22.12 and later. The example below was tested with Editor.js 2.31.7.
