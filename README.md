@@ -2,6 +2,8 @@
 
 Add notes, tips, warnings, examples, and prohibitions to Editor.js. Each block has a selectable appearance, an editable plain-text title, and a body that supports basic formatting and links.
 
+![Callout Block demo showing variant selection, title editing, JSON export and reload, and read-only mode](assets/callout-block-demo.gif)
+
 ## Install
 
 Install the package from GitHub into an app that bundles ES modules and CSS. Editor.js is a peer dependency. The plugin installs DOMPurify as a runtime dependency.
