@@ -1,4 +1,4 @@
-import type { BlockTool, BlockToolConstructorOptions, SanitizerConfig } from '@editorjs/editorjs'
+import type { API, BlockTool, BlockToolConstructorOptions, SanitizerConfig } from '@editorjs/editorjs'
 import DOMPurify from 'dompurify'
 
 import { calloutBlockIcon } from './assets/blockIcon'
@@ -47,6 +47,7 @@ function sanitizeText(text: string): string {
 
 export class CalloutBlock implements BlockTool {
     private readonly readOnly: boolean
+    private readonly i18n: API['i18n']
     private readonly initialTitle: string
     private readonly element: HTMLDivElement
 
@@ -77,13 +78,14 @@ export class CalloutBlock implements BlockTool {
         block,
     }: BlockToolConstructorOptions<CalloutBlockData, CalloutBlockConfig>) {
         this.readOnly = readOnly
+        this.i18n = api.i18n
         this.initialTitle = typeof data?.title === 'string' ? data.title.replace(/[\r\n]+/g, ' ').trim() : ''
 
         const section = this.getSelectedData(data?.code) ?? BLOCKS_SECTION[0]
         const legacyId = typeof data?.id === 'string' ? data.id.trim() : ''
         const id = legacyId && legacyId !== 'null' ? legacyId : block.id
         const text = typeof data?.text === 'string' ? data.text : ''
-        const placeholder = readOnly ? undefined : api.i18n.t(config?.placeholder ?? '')
+        const placeholder = readOnly ? undefined : this.i18n.t(config?.placeholder ?? '')
 
         this.element = this.createBlock(section, id, text, placeholder)
     }
@@ -99,7 +101,7 @@ export class CalloutBlock implements BlockTool {
 
         return BLOCKS_SECTION.map((section) => ({
             name: `colored-info-${section.code}`,
-            title: section.headerText,
+            title: this.i18n.t(section.headerText),
             icon: section.icon,
             isActive: () => this.element.getAttribute('id-code') === section.code,
             closeOnActivate: true,
@@ -141,7 +143,7 @@ export class CalloutBlock implements BlockTool {
         this.element.setAttribute('id-code', section.code)
         this.element.classList.add(section.class)
         icon.innerHTML = section.icon
-        titleInput.placeholder = section.headerText
+        titleInput.placeholder = this.i18n.t(section.headerText)
     }
 
     getSelectedData(code?: string | null) {
@@ -171,7 +173,7 @@ export class CalloutBlock implements BlockTool {
         const icon = document.createElement('span')
         icon.classList.add(styles.ceColoredBlockIcon)
         icon.innerHTML = section.icon
-        header.append(icon, this.createTitle(section.headerText))
+        header.append(icon, this.createTitle(this.i18n.t(section.headerText)))
 
         const content = document.createElement('div')
         content.classList.add(styles.ceColoredBlockText)
