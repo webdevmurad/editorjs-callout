@@ -1,5 +1,7 @@
 # Callout Block for Editor.js
 
+**English** · [Русский](README.ru.md)
+
 Add notes, tips, warnings, examples, and prohibitions to Editor.js. Each block has a selectable appearance, an editable plain-text title, and a body that supports basic formatting and links.
 
 > **Project history**
@@ -10,10 +12,10 @@ Add notes, tips, warnings, examples, and prohibitions to Editor.js. Each block h
 
 ## Install
 
-Install [v0.1.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.1.0) from GitHub into an app that bundles ES modules and CSS. Editor.js is a peer dependency. The plugin installs DOMPurify as a runtime dependency.
+Install [v0.2.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.2.0) from GitHub into an app that bundles ES modules and CSS. Editor.js is a peer dependency. The plugin installs DOMPurify as a runtime dependency.
 
 ```sh
-npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.1.0
+npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.2.0
 ```
 
 The GitHub install builds the package from source. Use Node.js 20.19 or later on the 20.x line, 22.12 or later on the 22.x line, or Node.js 24 and later. The example below was tested with Editor.js 2.31.7.
@@ -59,7 +61,7 @@ const editor = new EditorJS({
 
 The tool key is `calloutBlock`. In saved JSON, `data.code` is one of `note`, `tip`, `warning`, `example`, or `prohibition`. An empty or unknown code uses `note`. The optional `data.title` overrides the default title. Clearing it restores the title for the selected variant. The block cleans `data.text` when loading and saving, and supports Editor.js read-only mode.
 
-Press `Enter` or `Shift+Enter` in the callout body to start a new line. To add a separate block, use the Editor.js `+` menu.
+In v0.2.0, press `Shift+Enter` in the callout body to start a new line. When building from the current source, `Enter` also starts a new line. To add a separate block, use the Editor.js `+` menu.
 
 TypeScript users can also import `CalloutBlockConfig` and `CalloutBlockData` from `editorjs-callout`.
 

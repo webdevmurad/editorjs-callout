@@ -1,0 +1,103 @@
+# Блок Callout для Editor.js
+
+[English](README.md) · **Русский**
+
+Добавляйте в Editor.js заметки, советы, предупреждения, примеры и запреты. В каждом блоке можно выбрать оформление, отредактировать текстовый заголовок и добавить основной текст с базовым форматированием и ссылками.
+
+> **История проекта**
+>
+> Плагин написали в 2022 году для [Kalimat](https://kalimat.io/). Позже его доработали с помощью OpenAI Codex.
+
+![Демонстрация Callout с выбором оформления, редактированием заголовка, сохранением и загрузкой JSON и режимом чтения](assets/callout-block-demo.gif)
+
+## Установка
+
+Установите [v0.2.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.2.0) с GitHub в приложение со сборкой ES-модулей и CSS. Для работы плагина нужен Editor.js. DOMPurify устанавливается вместе с плагином.
+
+```sh
+npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.2.0
+```
+
+При установке с GitHub пакет собирается из исходников. Используйте Node.js 20.19 или новее в ветке 20.x, 22.12 или новее в ветке 22.x либо Node.js 24 и выше. Пример ниже проверен с Editor.js 2.31.7.
+
+## Использование с Editor.js
+
+Добавьте на страницу контейнер редактора.
+
+```html
+<div id="editorjs"></div>
+```
+
+Зарегистрируйте блок и подключите его стили в точке входа приложения.
+
+```js
+import EditorJS from '@editorjs/editorjs'
+import { CalloutBlock, CALLOUT_BLOCK_TYPE } from 'editorjs-callout'
+import 'editorjs-callout/style.css'
+
+const editor = new EditorJS({
+    holder: 'editorjs',
+    tools: {
+        [CALLOUT_BLOCK_TYPE]: {
+            class: CalloutBlock,
+            inlineToolbar: ['bold', 'italic', 'link'],
+            config: { placeholder: 'Write a callout…' },
+        },
+    },
+    data: {
+        blocks: [
+            {
+                type: CALLOUT_BLOCK_TYPE,
+                data: {
+                    code: 'tip',
+                    title: 'Before you publish',
+                    text: 'Save a <b>backup</b> of your draft.',
+                },
+            },
+        ],
+    },
+})
+```
+
+Ключ инструмента — `calloutBlock`. В сохранённом JSON поле `data.code` принимает одно из значений `note`, `tip`, `warning`, `example` или `prohibition`. Если код пустой или неизвестный, используется `note`. Необязательное поле `data.title` задаёт собственный заголовок. Если очистить поле, появится заголовок выбранного варианта. Блок очищает HTML в `data.text` при загрузке и сохранении и поддерживает режим Editor.js «Только чтение».
+
+В v0.2.0 для переноса строки внутри текста Callout нажмите `Shift+Enter`. При сборке из текущих исходников перенос работает также по `Enter`. Чтобы добавить отдельный блок, используйте меню Editor.js `+`.
+
+В TypeScript также доступны типы `CalloutBlockConfig` и `CalloutBlockData` из пакета `editorjs-callout`.
+
+### Локализация подписей вариантов
+
+Передайте следующий объект как опцию `i18n` в настройках Editor.js. В `i18n.messages.tools.calloutBlock` оставьте русские ключи и укажите переводы в значениях. Для пропущенных записей используются исходные русские подписи.
+
+```js
+const i18n = {
+    messages: {
+        tools: {
+            calloutBlock: {
+                'Заметка': 'Note',
+                'Совет': 'Tip',
+                'Важно': 'Important',
+                'Пример': 'Example',
+                'Запрет': 'Prohibition',
+            },
+        },
+    },
+}
+```
+
+Чтобы увидеть переводы, наведите курсор на блок и откройте настройки кнопкой с шестью точками. Выберите вариант и очистите поле заголовка, чтобы увидеть перевод заголовка по умолчанию. Он также отображается в режиме «Только чтение». Пользовательские заголовки отображаются в том виде, в котором их ввели.
+
+## Локальная сборка и тестирование
+
+Выполните `npm ci`, чтобы установить зависимости из lock-файла и собрать пакет. После изменения исходников запустите `npm run build`. JavaScript, декларации TypeScript и стили появятся в `dist/`. Команда `npm pack` создаёт архив для установки в другом проекте.
+
+Команда `npm test` пересобирает пакет и запускает автоматические тесты блока.
+
+GitHub Actions выполняет `npm ci` и `npm test` на Node.js 20.19.0, 22.12.0, 24.x и 26.x. Проверка содержимого пакета и браузерный тест запускаются на Node.js 24.x.
+
+Для интеграционного теста установите Chromium Headless Shell для Playwright и запустите браузерный тест.
+
+```sh
+npx playwright install --only-shell chromium
+npm run test:browser
+```
