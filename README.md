@@ -63,7 +63,7 @@ TypeScript users can also import `CalloutBlockConfig` and `CalloutBlockData` fro
 
 ### Translate variant labels
 
-Pass the following object as the `i18n` option in your Editor.js configuration. Translations under `i18n.messages.tools.calloutBlock` apply to the appearance menu and default titles. The Russian labels serve as keys and fallbacks.
+Pass the following object as the `i18n` option in your Editor.js configuration. In `i18n.messages.tools.calloutBlock`, keep the Russian keys and replace the values with your translations. Omitted entries use the original Russian labels.
 
 ```js
 const i18n = {
@@ -80,6 +80,8 @@ const i18n = {
     },
 }
 ```
+
+To see the translations, hover over a callout and open its six-dot settings menu. Choose a variant and clear the title field to see the translated default title. This default also appears in read-only mode. Custom titles are displayed as entered.
 
 ## Build from a local clone
 
