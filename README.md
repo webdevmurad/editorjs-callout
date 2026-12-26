@@ -90,3 +90,10 @@ To see the translations, hover over a callout and open its six-dot settings menu
 Run `npm ci` to install the locked dependencies and build the package. To rebuild after changing the source, run `npm run build`. The JavaScript, TypeScript declarations, and stylesheet are written to `dist/`. Use `npm pack` to create a tarball you can install in another project.
 
 Run `npm test` to rebuild the package and run the automated block tests.
+
+For the browser integration test, install the Playwright Chromium headless shell and run the browser suite.
+
+```sh
+npx playwright install --only-shell chromium
+npm run test:browser
+```
