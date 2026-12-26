@@ -162,6 +162,16 @@ test('exposes the editable body as a named multiline textbox', () => {
     assert.equal(body.getAttribute('aria-label'), 'Callout text')
 })
 
+test('allows line breaks and saves them in the callout body', () => {
+    const tool = createBlock()
+    const block = tool.render()
+    const body = block.querySelector('[contenteditable="true"]')
+    body.innerHTML = 'First line<div>Second line<br>Third line</div>'
+
+    assert.equal(CalloutBlock.enableLineBreaks, true)
+    assert.equal(tool.save(block).text, 'First line<div>Second line<br>Third line</div>')
+})
+
 test('renders a stored title and body as read-only and prevents variant changes', () => {
     const tool = createBlock({
         code: 'warning',

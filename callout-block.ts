@@ -70,6 +70,10 @@ export class CalloutBlock implements BlockTool {
         return true
     }
 
+    static get enableLineBreaks(): boolean {
+        return true
+    }
+
     static get sanitize(): Record<string, SanitizerConfig> {
         return {
             // Editor.js accepts true for a plain-text field at runtime, but its type omits it.

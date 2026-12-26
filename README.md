@@ -1,5 +1,7 @@
 # Callout Block for Editor.js
 
+**English** · [Русский](README.ru.md)
+
 Add notes, tips, warnings, examples, and prohibitions to Editor.js. Each block has a selectable appearance, an editable plain-text title, and a body that supports basic formatting and links.
 
 > **Project history**
@@ -16,7 +18,7 @@ Install [v0.2.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0
 npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.2.0
 ```
 
-The GitHub install builds the package from source. Use Node.js 20.19+ on the 20.x line, or 22.12 and later. The example below was tested with Editor.js 2.31.7.
+The GitHub install builds the package from source. Use Node.js 20.19 or later on the 20.x line, 22.12 or later on the 22.x line, or Node.js 24 and later. The example below was tested with Editor.js 2.31.7.
 
 ## Use with Editor.js
 
@@ -59,6 +61,8 @@ const editor = new EditorJS({
 
 The tool key is `calloutBlock`. In saved JSON, `data.code` is one of `note`, `tip`, `warning`, `example`, or `prohibition`. An empty or unknown code uses `note`. The optional `data.title` overrides the default title. Clearing it restores the title for the selected variant. The block cleans `data.text` when loading and saving, and supports Editor.js read-only mode.
 
+In v0.2.0, press `Shift+Enter` in the callout body to start a new line. When building from the current source, `Enter` also starts a new line. To add a separate block, use the Editor.js `+` menu.
+
 TypeScript users can also import `CalloutBlockConfig` and `CalloutBlockData` from `editorjs-callout`.
 
 ### Translate variant labels
@@ -88,3 +92,12 @@ To see the translations, hover over a callout and open its six-dot settings menu
 Run `npm ci` to install the locked dependencies and build the package. To rebuild after changing the source, run `npm run build`. The JavaScript, TypeScript declarations, and stylesheet are written to `dist/`. Use `npm pack` to create a tarball you can install in another project.
 
 Run `npm test` to rebuild the package and run the automated block tests.
+
+GitHub Actions runs `npm ci` and `npm test` on Node.js 20.19.0, 22.12.0, 24.x, and 26.x. The package contents check and browser test run on Node.js 24.x.
+
+For the browser integration test, install the Playwright Chromium headless shell and run the browser suite.
+
+```sh
+npx playwright install --only-shell chromium
+npm run test:browser
+```
