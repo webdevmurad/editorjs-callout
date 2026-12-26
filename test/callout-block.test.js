@@ -1,0 +1,206 @@
+import assert from 'node:assert/strict'
+import { after, test } from 'node:test'
+import { JSDOM } from 'jsdom'
+
+const { window } = new JSDOM()
+globalThis.window = window
+globalThis.document = window.document
+
+// jsdom does not reflect contentEditable assignments to the HTML attribute.
+if (!('contentEditable' in window.HTMLElement.prototype)) {
+    Object.defineProperty(window.HTMLElement.prototype, 'contentEditable', {
+        configurable: true,
+        get() { return this.getAttribute('contenteditable') ?? 'inherit' },
+        set(value) { this.setAttribute('contenteditable', value) },
+    })
+}
+
+// DOMPurify binds to the window when the package is imported.
+const { CalloutBlock } = await import('editorjs-callout')
+
+after(() => {
+    window.close()
+    delete globalThis.window
+    delete globalThis.document
+})
+
+function createBlock(data = {}, { readOnly = false, translations = {} } = {}) {
+    return new CalloutBlock({
+        data,
+        config: { placeholder: 'Write a callout…' },
+        api: { i18n: { t: (message) => translations[message] ?? message } },
+        block: { id: 'editor-block-id' },
+        readOnly,
+    })
+}
+
+test('saves the variant, legacy ID, and edited title and body', () => {
+    const tool = createBlock({ id: ' legacy-id ', code: 'tip', title: 'Original title' })
+    const block = tool.render()
+    const title = block.querySelector('textarea')
+    const body = block.querySelector('[contenteditable="true"]')
+
+    assert.equal(title.value, 'Original title')
+    title.value = '  Updated title  '
+    body.innerHTML = 'Save a <b>backup</b>.'
+
+    assert.deepEqual(tool.save(block), {
+        id: 'legacy-id',
+        code: 'tip',
+        title: 'Updated title',
+        text: 'Save a <b>backup</b>.',
+    })
+})
+
+test('uses the editor ID and the note variant when stored values are invalid', () => {
+    const tool = createBlock({ id: 'null', code: 'unknown', title: 'Original title' })
+    const block = tool.render()
+    block.querySelector('textarea').value = '   '
+
+    assert.deepEqual(tool.save(block), {
+        id: 'editor-block-id',
+        code: 'note',
+        text: '',
+    })
+})
+
+test('stores a pasted title as one line while updating the wrapped field', () => {
+    const tool = createBlock()
+    const block = tool.render()
+    const title = block.querySelector('textarea')
+
+    title.value = 'A long title\nwith a pasted line break'
+    title.dispatchEvent(new window.Event('input', { bubbles: true }))
+
+    assert.equal(title.value, 'A long title with a pasted line break')
+    assert.equal(block.querySelector('h3').dataset.title, title.value)
+    assert.equal(tool.save(block).title, title.value)
+})
+
+test('cleans stored HTML when rendering and preserves supported formatting and links', () => {
+    const tool = createBlock({
+        text: '<strong class="accent" data-tone="warm">Note</strong> ' +
+            '<a href="https://example.com/" title="Details">Details</a>' +
+            '<img src="/decorative.png" alt="">',
+    })
+    const body = tool.render().querySelector('[contenteditable="true"]')
+
+    assert.equal(body.innerHTML, '<strong>Note</strong> <a href="https://example.com/">Details</a>')
+})
+
+test('cleans newly edited HTML before saving', () => {
+    const tool = createBlock()
+    const block = tool.render()
+    block.querySelector('[contenteditable="true"]').innerHTML =
+        '<em style="color: red">New</em><u> text</u>' +
+        '<a href="/reference" aria-label="Reference"> link</a>'
+
+    assert.equal(tool.save(block).text, '<em>New</em> text<a href="/reference"> link</a>')
+})
+
+test('switches among all variants from the settings menu and preserves edits', () => {
+    const tool = createBlock()
+    const block = tool.render()
+    const title = block.querySelector('textarea')
+    const body = block.querySelector('[contenteditable="true"]')
+    const settings = tool.renderSettings()
+    const initialClasses = block.className
+
+    assert.equal(settings.length, 5)
+    assert.deepEqual(settings.filter((setting) => setting.isActive()).map((setting) => setting.name), [
+        'colored-info-note',
+    ])
+
+    title.value = 'Edited title'
+    body.innerHTML = '<i>Edited body</i>'
+
+    for (const code of ['tip', 'warning', 'example', 'prohibition', 'note']) {
+        const setting = settings.find(({ name }) => name === `colored-info-${code}`)
+        assert.ok(setting)
+        const previousClasses = block.className
+
+        setting.onActivate()
+
+        assert.equal(block.getAttribute('id-code'), code)
+        assert.equal(title.placeholder, setting.title)
+        assert.notEqual(block.className, previousClasses)
+        assert.deepEqual(settings.filter((option) => option.isActive()), [setting])
+        assert.deepEqual(tool.save(block), {
+            id: 'editor-block-id',
+            code,
+            title: 'Edited title',
+            text: '<i>Edited body</i>',
+        })
+    }
+
+    assert.equal(block.className, initialClasses)
+})
+
+test('translates variant settings and title placeholders while preserving saved data', () => {
+    const tool = createBlock({ code: 'tip', title: 'My title' }, {
+        translations: { 'Заметка': 'Note', 'Совет': 'Tip' },
+    })
+    const block = tool.render()
+    const title = block.querySelector('textarea')
+    const settings = tool.renderSettings()
+
+    assert.equal(title.placeholder, 'Tip')
+    assert.deepEqual(settings.map((setting) => setting.title), ['Note', 'Tip', 'Важно', 'Пример', 'Запрет'])
+
+    settings.find((setting) => setting.name === 'colored-info-note').onActivate()
+
+    assert.equal(title.placeholder, 'Note')
+    assert.equal(tool.save(block).code, 'note')
+    assert.equal(tool.save(block).title, 'My title')
+})
+
+test('exposes the editable body as a named multiline textbox', () => {
+    const body = createBlock().render().querySelector('[contenteditable="true"]')
+
+    assert.equal(body.getAttribute('role'), 'textbox')
+    assert.equal(body.getAttribute('aria-multiline'), 'true')
+    assert.equal(body.getAttribute('aria-label'), 'Callout text')
+})
+
+test('renders a stored title and body as read-only and prevents variant changes', () => {
+    const tool = createBlock({
+        code: 'warning',
+        title: '  Use <b>care</b>\nnow  ',
+        text: '<strong>Read first.</strong>',
+    }, { readOnly: true })
+    const block = tool.render()
+    const heading = block.querySelector('h3')
+    const body = block.querySelector('[contenteditable="false"]')
+
+    assert.equal(CalloutBlock.isReadOnlySupported, true)
+    assert.equal(block.querySelector('input, textarea'), null)
+    assert.equal(heading.textContent, 'Use <b>care</b> now')
+    assert.equal(body.innerHTML, '<strong>Read first.</strong>')
+    assert.equal(body.hasAttribute('data-placeholder'), false)
+    assert.equal(body.hasAttribute('role'), false)
+    assert.equal(body.hasAttribute('aria-multiline'), false)
+    assert.equal(body.hasAttribute('aria-label'), false)
+    assert.deepEqual(tool.renderSettings(), [])
+
+    tool.selectedBlock('example')
+
+    assert.equal(block.getAttribute('id-code'), 'warning')
+    assert.equal(tool.save(block).title, 'Use <b>care</b> now')
+})
+
+test('shows the variant title in read-only mode when no custom title was saved', () => {
+    const tool = createBlock({ code: 'tip' }, { readOnly: true })
+    const block = tool.render()
+
+    assert.equal(block.querySelector('h3').textContent, 'Совет')
+    assert.equal(Object.hasOwn(tool.save(block), 'title'), false)
+})
+
+test('translates default titles in read-only mode and displays custom titles as entered', () => {
+    const options = { readOnly: true, translations: { 'Совет': 'Tip' } }
+    const defaultTitle = createBlock({ code: 'tip' }, options).render().querySelector('h3')
+    const customTitle = createBlock({ code: 'tip', title: 'Совет' }, options).render().querySelector('h3')
+
+    assert.equal(defaultTitle.textContent, 'Tip')
+    assert.equal(customTitle.textContent, 'Совет')
+})
