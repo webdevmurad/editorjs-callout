@@ -59,6 +59,8 @@ const editor = new EditorJS({
 
 The tool key is `calloutBlock`. In saved JSON, `data.code` is one of `note`, `tip`, `warning`, `example`, or `prohibition`. An empty or unknown code uses `note`. The optional `data.title` overrides the default title. Clearing it restores the title for the selected variant. The block cleans `data.text` when loading and saving, and supports Editor.js read-only mode.
 
+Press `Enter` or `Shift+Enter` in the callout body to start a new line. To add a separate block, use the Editor.js `+` menu.
+
 TypeScript users can also import `CalloutBlockConfig` and `CalloutBlockData` from `editorjs-callout`.
 
 ### Translate variant labels
