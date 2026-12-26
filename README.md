@@ -16,7 +16,7 @@ Install [v0.1.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0
 npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.1.0
 ```
 
-The GitHub install builds the package from source. Use Node.js 20.19+ on the 20.x line, or 22.12 and later. The example below was tested with Editor.js 2.31.7.
+The GitHub install builds the package from source. Use Node.js 20.19 or later on the 20.x line, 22.12 or later on the 22.x line, or Node.js 24 and later. The example below was tested with Editor.js 2.31.7.
 
 ## Use with Editor.js
 
@@ -90,6 +90,8 @@ To see the translations, hover over a callout and open its six-dot settings menu
 Run `npm ci` to install the locked dependencies and build the package. To rebuild after changing the source, run `npm run build`. The JavaScript, TypeScript declarations, and stylesheet are written to `dist/`. Use `npm pack` to create a tarball you can install in another project.
 
 Run `npm test` to rebuild the package and run the automated block tests.
+
+GitHub Actions runs `npm ci` and `npm test` on Node.js 20.19.0, 22.12.0, 24.x, and 26.x. The package contents check and browser test run on Node.js 24.x.
 
 For the browser integration test, install the Playwright Chromium headless shell and run the browser suite.
 
