@@ -24,11 +24,11 @@ after(() => {
     delete globalThis.document
 })
 
-function createBlock(data = {}, { readOnly = false } = {}) {
+function createBlock(data = {}, { readOnly = false, translations = {} } = {}) {
     return new CalloutBlock({
         data,
         config: { placeholder: 'Write a callout…' },
-        api: { i18n: { t: (message) => message } },
+        api: { i18n: { t: (message) => translations[message] ?? message } },
         block: { id: 'editor-block-id' },
         readOnly,
     })
@@ -123,6 +123,24 @@ test('switches among all variants from the settings menu and preserves edits', (
     assert.equal(block.className, initialClasses)
 })
 
+test('translates variant settings and title placeholders while preserving saved data', () => {
+    const tool = createBlock({ code: 'tip', title: 'My title' }, {
+        translations: { 'Заметка': 'Note', 'Совет': 'Tip' },
+    })
+    const block = tool.render()
+    const title = block.querySelector('input')
+    const settings = tool.renderSettings()
+
+    assert.equal(title.placeholder, 'Tip')
+    assert.deepEqual(settings.map((setting) => setting.title), ['Note', 'Tip', 'Важно', 'Пример', 'Запрет'])
+
+    settings.find((setting) => setting.name === 'colored-info-note').onActivate()
+
+    assert.equal(title.placeholder, 'Note')
+    assert.equal(tool.save(block).code, 'note')
+    assert.equal(tool.save(block).title, 'My title')
+})
+
 test('renders a stored title and body as read-only and prevents variant changes', () => {
     const tool = createBlock({
         code: 'warning',
@@ -152,4 +170,13 @@ test('shows the variant title in read-only mode when no custom title was saved',
 
     assert.equal(block.querySelector('h3').textContent, 'Совет')
     assert.equal(Object.hasOwn(tool.save(block), 'title'), false)
+})
+
+test('translates default titles in read-only mode and displays custom titles as entered', () => {
+    const options = { readOnly: true, translations: { 'Совет': 'Tip' } }
+    const defaultTitle = createBlock({ code: 'tip' }, options).render().querySelector('h3')
+    const customTitle = createBlock({ code: 'tip', title: 'Совет' }, options).render().querySelector('h3')
+
+    assert.equal(defaultTitle.textContent, 'Tip')
+    assert.equal(customTitle.textContent, 'Совет')
 })
