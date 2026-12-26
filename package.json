@@ -21,7 +21,8 @@
   "scripts": {
     "build": "vite build && tsc -p tsconfig.build.json",
     "prepare": "npm run build",
-    "test": "npm run build && node --test"
+    "test": "npm run build && node --test",
+    "test:browser": "npm run build && playwright test"
   },
   "dependencies": {
     "dompurify": "^3.5.1"
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@editorjs/editorjs": "2.31.7",
+    "@playwright/test": "1.66.1",
     "jsdom": "27.4.0",
     "typescript": "5.9.3",
     "vite": "8.4.2"

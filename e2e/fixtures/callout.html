@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Editor.js callout test</title>
+    </head>
+    <body>
+        <div id="editorjs"></div>
+        <script type="module">
+            import EditorJS from '@editorjs/editorjs'
+            import { CALLOUT_BLOCK_TYPE, CalloutBlock } from 'editorjs-callout'
+            import 'editorjs-callout/style.css'
+
+            const saved = sessionStorage.getItem('saved-callout')
+
+            window.editor = new EditorJS({
+                holder: 'editorjs',
+                tools: { [CALLOUT_BLOCK_TYPE]: CalloutBlock },
+                i18n: { messages: { tools: { calloutBlock: { 'Совет': 'Tip' } } } },
+                data: saved ? JSON.parse(saved) : {
+                    blocks: [{
+                        type: CALLOUT_BLOCK_TYPE,
+                        data: { code: 'note', title: 'Original title', text: 'Original text' },
+                    }],
+                },
+            })
+        </script>
+    </body>
+</html>
