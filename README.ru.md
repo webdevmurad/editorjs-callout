@@ -12,10 +12,10 @@
 
 ## Установка
 
-Установите [v0.2.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.2.0) с GitHub в приложение со сборкой ES-модулей и CSS. Для работы плагина нужен Editor.js. DOMPurify устанавливается вместе с плагином.
+Установите [v0.3.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.3.0) с GitHub в приложение со сборкой ES-модулей и CSS. Для работы плагина нужен Editor.js. DOMPurify устанавливается вместе с плагином.
 
 ```sh
-npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.2.0
+npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.3.0
 ```
 
 При установке с GitHub пакет собирается из исходников. Используйте Node.js 20.19 или новее в ветке 20.x, 22.12 или новее в ветке 22.x либо Node.js 24 и выше. Пример ниже проверен с Editor.js 2.31.7.
@@ -61,7 +61,7 @@ const editor = new EditorJS({
 
 Ключ инструмента — `calloutBlock`. В сохранённом JSON поле `data.code` принимает одно из значений `note`, `tip`, `warning`, `example` или `prohibition`. Если код пустой или неизвестный, используется `note`. Необязательное поле `data.title` задаёт собственный заголовок. Если очистить поле, появится заголовок выбранного варианта. Блок очищает HTML в `data.text` при загрузке и сохранении и поддерживает режим Editor.js «Только чтение».
 
-В v0.2.0 для переноса строки внутри текста Callout нажмите `Shift+Enter`. При сборке из текущих исходников перенос работает также по `Enter`. Чтобы добавить отдельный блок, используйте меню Editor.js `+`.
+Нажмите `Enter` или `Shift+Enter` в тексте Callout, чтобы начать новую строку. Чтобы добавить отдельный блок, используйте меню Editor.js `+`.
 
 В TypeScript также доступны типы `CalloutBlockConfig` и `CalloutBlockData` из пакета `editorjs-callout`.
 
