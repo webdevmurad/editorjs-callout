@@ -20,6 +20,14 @@ export type CalloutBlockConfig = {
 
 type Section = (typeof BLOCKS_SECTION)[number]
 
+function singleLineTitle(title: string): string {
+    return title.replace(/[\r\n]+/g, ' ')
+}
+
+function syncTitleLayout(heading: HTMLElement, input: HTMLTextAreaElement): void {
+    heading.dataset.title = input.value || input.placeholder
+}
+
 function textSanitizerRules(): Record<string, Record<string, true>> {
     return {
         a: { href: true },
@@ -79,7 +87,7 @@ export class CalloutBlock implements BlockTool {
     }: BlockToolConstructorOptions<CalloutBlockData, CalloutBlockConfig>) {
         this.readOnly = readOnly
         this.i18n = api.i18n
-        this.initialTitle = typeof data?.title === 'string' ? data.title.replace(/[\r\n]+/g, ' ').trim() : ''
+        this.initialTitle = typeof data?.title === 'string' ? singleLineTitle(data.title).trim() : ''
 
         const section = this.getSelectedData(data?.code) ?? BLOCKS_SECTION[0]
         const legacyId = typeof data?.id === 'string' ? data.id.trim() : ''
@@ -111,8 +119,8 @@ export class CalloutBlock implements BlockTool {
 
     save(blockContent: HTMLElement) {
         const content = blockContent.querySelector(`.${styles.ceColoredBlockText}`)
-        const titleInput = blockContent.querySelector<HTMLInputElement>(`.${styles.ceColoredBlockTitleInput}`)
-        const title = titleInput?.value.trim() ?? this.initialTitle
+        const titleInput = blockContent.querySelector<HTMLTextAreaElement>(`.${styles.ceColoredBlockTitleInput}`)
+        const title = singleLineTitle(titleInput?.value ?? this.initialTitle).trim()
 
         return {
             id: blockContent.getAttribute('id'),
@@ -134,8 +142,9 @@ export class CalloutBlock implements BlockTool {
 
         const header = this.element.querySelector(`.${styles.ceColoredBlockHeader}`)
         const icon = header?.querySelector(`.${styles.ceColoredBlockIcon}`)
-        const titleInput = header?.querySelector<HTMLInputElement>(`.${styles.ceColoredBlockTitleInput}`)
-        if (!icon || !titleInput) {
+        const heading = header?.querySelector<HTMLElement>(`.${styles.ceColoredBlockTitle}`)
+        const titleInput = heading?.querySelector<HTMLTextAreaElement>(`.${styles.ceColoredBlockTitleInput}`)
+        if (!icon || !heading || !titleInput) {
             return
         }
 
@@ -144,6 +153,7 @@ export class CalloutBlock implements BlockTool {
         this.element.classList.add(section.class)
         icon.innerHTML = section.icon
         titleInput.placeholder = this.i18n.t(section.headerText)
+        syncTitleLayout(heading, titleInput)
     }
 
     getSelectedData(code?: string | null) {
@@ -178,6 +188,11 @@ export class CalloutBlock implements BlockTool {
         const content = document.createElement('div')
         content.classList.add(styles.ceColoredBlockText)
         content.contentEditable = this.readOnly ? 'false' : 'true'
+        if (!this.readOnly) {
+            content.setAttribute('role', 'textbox')
+            content.setAttribute('aria-multiline', 'true')
+            content.setAttribute('aria-label', this.i18n.t('Callout text'))
+        }
         if (placeholder !== undefined) {
             content.dataset.placeholder = placeholder
         }
@@ -202,14 +217,22 @@ export class CalloutBlock implements BlockTool {
             return heading
         }
 
-        const input = document.createElement('input')
+        const input = document.createElement('textarea')
         input.classList.add(styles.ceColoredBlockTitleInput)
-        input.type = 'text'
+        input.rows = 1
         input.setAttribute('aria-label', 'Callout title')
         input.placeholder = defaultTitle
         input.value = this.initialTitle
+        input.addEventListener('input', () => {
+            const title = singleLineTitle(input.value)
+            if (title !== input.value) {
+                input.value = title
+            }
+            syncTitleLayout(heading, input)
+        })
         input.addEventListener('blur', () => {
-            input.value = input.value.trim()
+            input.value = singleLineTitle(input.value).trim()
+            syncTitleLayout(heading, input)
         })
         input.addEventListener('keydown', (event) => {
             if (event.key !== 'Enter') {
@@ -224,6 +247,7 @@ export class CalloutBlock implements BlockTool {
         })
 
         heading.appendChild(input)
+        syncTitleLayout(heading, input)
         return heading
     }
 }

@@ -53,13 +53,35 @@
     overflow-wrap: anywhere;
 }
 
+.ceColoredBlockTitle[data-title] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.ceColoredBlockTitle[data-title]::after,
 .ceColoredBlockTitleInput {
+    grid-area: 1 / 1;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* The hidden text sets the grid row height as the title wraps. */
+.ceColoredBlockTitle[data-title]::after {
+    content: attr(data-title);
+    visibility: hidden;
+}
+
+.ceColoredBlockTitleInput {
+    align-self: stretch;
+    box-sizing: border-box;
     width: 100%;
     border: 0;
     padding: 0;
     background: transparent;
     color: inherit;
     font: inherit;
+    overflow: hidden;
+    resize: none;
 }
 
 .ceColoredBlockTitleInput::placeholder {
