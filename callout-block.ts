@@ -55,27 +55,17 @@ function textSanitizerOptions(): DOMPurifyConfig {
 
 function adjacentContent(element: Element, direction: 'previousSibling' | 'nextSibling'): ChildNode | null {
     let sibling = element[direction]
-    while (sibling?.nodeType === Node.TEXT_NODE && /^[\t\n\f\r ]*$/.test(sibling.textContent ?? '')) {
+    while (sibling?.nodeType === element.TEXT_NODE && /^[\t\n\f\r ]*$/.test(sibling.textContent ?? '')) {
         sibling.remove()
         sibling = element[direction]
     }
     return sibling
 }
 
-function sanitizePastedHtml(html: string, document: Document): string {
-    // Keep structural tags only until their boundaries have been converted to text and line breaks.
-    const blockTags = ['div', 'p', 'ul', 'ol', 'li', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td']
-    const fragment = DOMPurify.sanitize(html, {
-        ...textSanitizerOptions(),
-        ADD_TAGS: blockTags,
-        RETURN_DOM_FRAGMENT: true,
-    })
-    if (!fragment) {
-        return ''
-    }
-
+function flattenBlocks(fragment: DocumentFragment, selector: string): void {
+    const document = fragment.ownerDocument
     // Process children before their containers so adjacent blocks share a single break.
-    for (const block of Array.from(fragment.querySelectorAll(blockTags.join(','))).reverse()) {
+    for (const block of Array.from(fragment.querySelectorAll(selector)).reverse()) {
         const previous = adjacentContent(block, 'previousSibling')
         const next = adjacentContent(block, 'nextSibling')
         if (block.matches('th, td')) {
@@ -94,9 +84,36 @@ function sanitizePastedHtml(html: string, document: Document): string {
         }
         if ((previous || next) && block.innerHTML.trim() === '<br>') {
             block.remove()
-        } else {
-            block.replaceWith(...block.childNodes)
+            continue
         }
+        // The boundary above already supplies a break after this line.
+        if (next && block.lastChild?.nodeName === 'BR') {
+            block.lastChild.remove()
+        }
+        block.replaceWith(...block.childNodes)
+    }
+}
+
+function sanitizeBlockHtml(html: string, source: 'paste' | 'stored'): DocumentFragment | null {
+    const blockTags = source === 'paste'
+        ? ['div', 'p', 'ul', 'ol', 'li', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td']
+        : ['div', 'p']
+    const fragment = DOMPurify.sanitize(html, {
+        ...textSanitizerOptions(),
+        ADD_TAGS: blockTags,
+        RETURN_DOM_FRAGMENT: true,
+    })
+    // Leave existing Editor.js line markup intact when no stored paragraphs need converting.
+    if (fragment && (source === 'paste' || fragment.querySelector('p'))) {
+        flattenBlocks(fragment, blockTags.join(','))
+    }
+    return fragment
+}
+
+function sanitizePastedHtml(html: string, document: Document): string {
+    const fragment = sanitizeBlockHtml(html, 'paste')
+    if (!fragment) {
+        return ''
     }
 
     const content = document.createElement('span')
@@ -290,7 +307,10 @@ export class CalloutBlock implements BlockTool {
             content.dataset.placeholder = placeholder
         }
 
-        content.innerHTML = sanitizeText(text)
+        const fragment = sanitizeBlockHtml(text, 'stored')
+        if (fragment) {
+            content.appendChild(fragment)
+        }
 
         const body = document.createElement('div')
         body.classList.add(styles.ceColoredBlockBody)

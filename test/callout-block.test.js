@@ -88,6 +88,38 @@ test('cleans stored HTML when rendering and preserves supported formatting and l
     assert.equal(body.innerHTML, '<strong>Note</strong> <a href="https://example.com/">Details</a>')
 })
 
+test('preserves paragraphs and blank lines in stored HTML in both editor modes', () => {
+    const text = [
+        '<p><strong class="accent">First</strong></p>',
+        '<p>Second</p>',
+        '<p><br></p>',
+        '<p></p>',
+        '<p><em>Last</em> <a href="/reference" title="extra">link</a></p>',
+    ].join('\n')
+    const expected = '<strong>First</strong><br>Second<br><br><br><em>Last</em> <a href="/reference">link</a>'
+
+    for (const readOnly of [false, true]) {
+        const tool = createBlock({ text }, { readOnly })
+        const block = tool.render()
+        assert.equal(block.querySelector('[contenteditable]').innerHTML, expected)
+        assert.equal(tool.save(block).text, expected)
+    }
+})
+
+test('keeps existing line breaks stable when loading stored HTML', () => {
+    for (const [text, expected] of [
+        ['<p>First</p><p>Second</p>', 'First<br>Second'],
+        ['<p>First</p><br><p>Second</p>', 'First<br>Second'],
+        ['<p>First<br></p><p>Second</p>', 'First<br>Second'],
+        ['<div><p>First</p><p>Second</p></div><div>Third</div>', 'First<br>Second<br>Third'],
+        ['First<br><br>Second', 'First<br><br>Second'],
+        ['First<div>Second<br>Third</div>', 'First<div>Second<br>Third</div>'],
+    ]) {
+        const tool = createBlock({ text })
+        assert.equal(tool.save(tool.render()).text, expected)
+    }
+})
+
 test('cleans newly edited HTML before saving', () => {
     const tool = createBlock()
     const block = tool.render()
