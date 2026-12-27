@@ -134,14 +134,16 @@ Run `npm ci` to install the locked dependencies and build the package. To rebuil
 
 Run `npm test` to rebuild the package and run the automated block tests.
 
-GitHub Actions runs `npm ci` and `npm test` on Node.js 20.19.0, 22.12.0, 24.x, and 26.x. The package contents check and browser test run on Node.js 24.x.
+GitHub Actions runs `npm ci` and `npm test` on Node.js 20.19.0, 22.12.0, 24.x, and 26.x. The package contents check and the separate Chromium, Firefox, and WebKit jobs run on Node.js 24.x.
 
-For the browser integration test, install the Playwright Chromium headless shell and run the browser suite.
+To run the browser suite locally, install the Playwright browsers.
 
 ```sh
-npx playwright install --only-shell chromium
+npx playwright install --only-shell chromium firefox webkit
 npm run test:browser
 ```
+
+To run only one browser, pass its project name, for example `npm run test:browser -- --project=firefox`.
 
 ## Attach the npm package to a release
 
@@ -162,4 +164,4 @@ git push -u origin sync/release-vX.Y.Z
 
 Keep newer development changes when resolving conflicts. Verify that `package.json` and `package-lock.json` match the released version and that the install command in each README points to its tag.
 
-Open a pull request into `dev` and wait for the package contents check, all four Node.js runs, and the Chromium tests. Use **Create a merge commit** to preserve the release history from `main`. Verify the same checks on the resulting `dev` commit in GitHub Actions.
+Open a pull request into `dev` and wait for the package contents check, all four Node.js runs, and the browser tests in Chromium, Firefox, and WebKit. Use **Create a merge commit** to preserve the release history from `main`. Verify the same checks on the resulting `dev` commit in GitHub Actions.

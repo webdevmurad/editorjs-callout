@@ -134,14 +134,16 @@ const i18n = {
 
 Команда `npm test` пересобирает пакет и запускает автоматические тесты блока.
 
-GitHub Actions выполняет `npm ci` и `npm test` на Node.js 20.19.0, 22.12.0, 24.x и 26.x. Проверка содержимого пакета и браузерный тест запускаются на Node.js 24.x.
+GitHub Actions выполняет `npm ci` и `npm test` на Node.js 20.19.0, 22.12.0, 24.x и 26.x. Проверка содержимого пакета и отдельные задания для Chromium, Firefox и WebKit запускаются на Node.js 24.x.
 
-Для интеграционного теста установите Chromium Headless Shell для Playwright и запустите браузерный тест.
+Для локального запуска браузерных тестов установите браузеры Playwright.
 
 ```sh
-npx playwright install --only-shell chromium
+npx playwright install --only-shell chromium firefox webkit
 npm run test:browser
 ```
+
+Для проверки одного браузера укажите имя проекта, например `npm run test:browser -- --project=firefox`.
 
 ## Как приложить npm-пакет к релизу
 
@@ -162,4 +164,4 @@ git push -u origin sync/release-vX.Y.Z
 
 При разрешении конфликтов сохраните более свежие изменения из `dev`. Проверьте, что версии в `package.json` и `package-lock.json` совпадают с версией релиза, а команда установки в каждом README ссылается на его тег.
 
-Откройте pull request в `dev` и дождитесь проверки содержимого пакета, тестов на всех четырёх версиях Node.js и тестов Chromium. Выберите **Create a merge commit**, чтобы сохранить историю релиза из `main`. В GitHub Actions проверьте, что те же проверки прошли на итоговом коммите `dev`.
+Откройте pull request в `dev` и дождитесь проверки содержимого пакета, тестов на всех четырёх версиях Node.js и браузерных тестов в Chromium, Firefox и WebKit. Выберите **Create a merge commit**, чтобы сохранить историю релиза из `main`. В GitHub Actions проверьте, что те же проверки прошли на итоговом коммите `dev`.
