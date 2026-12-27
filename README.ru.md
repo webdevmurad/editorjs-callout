@@ -20,6 +20,16 @@ npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorj
 
 При установке с GitHub пакет собирается из исходников. Используйте Node.js 20.19 или новее в ветке 20.x, 22.12 или новее в ветке 22.x либо Node.js 24 и выше. Пример ниже проверен с Editor.js 2.31.7.
 
+### Установка из готового архива релиза
+
+Скачайте `editorjs-callout-X.Y.Z.tgz` из раздела **Assets** [релиза на GitHub](https://github.com/webdevmurad/editorjs-callout/releases), к которому приложен npm-архив. Укажите имя скачанного файла в команде установки.
+
+```sh
+npm install @editorjs/editorjs@2.31.7 ./editorjs-callout-X.Y.Z.tgz
+```
+
+В архив входят собранный JavaScript, декларации TypeScript и CSS. Подключите их, как показано в примере ниже.
+
 ## Использование с Editor.js
 
 Добавьте на страницу контейнер редактора.
@@ -105,6 +115,12 @@ GitHub Actions выполняет `npm ci` и `npm test` на Node.js 20.19.0, 2
 npx playwright install --only-shell chromium
 npm run test:browser
 ```
+
+## Как приложить npm-пакет к релизу
+
+Для тегов, в которых есть workflow **Release package**, публикация релиза в GitHub запускает сборку из тега. Workflow сверяет версию пакета с тегом, устанавливает архив в чистый проект и прикладывает его к релизу. Проверьте, что workflow прошёл и `.tgz` появился в разделе **Assets**.
+
+Если включены неизменяемые релизы, запушьте тег и сохраните релиз как черновик. Перед публикацией черновика запустите **Release package** в GitHub Actions с этим тегом.
 
 ## Синхронизация `dev` после релиза
 

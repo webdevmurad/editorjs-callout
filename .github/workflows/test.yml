@@ -20,28 +20,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Verify package contents
-        run: |
-          npm pack --dry-run --json --ignore-scripts > "$RUNNER_TEMP/package-contents.json"
-          node --input-type=module - "$RUNNER_TEMP/package-contents.json" <<'NODE'
-          import { readFileSync } from 'node:fs'
-
-          const [{ files }] = JSON.parse(readFileSync(process.argv[2], 'utf8'))
-          const packageJson = JSON.parse(readFileSync('package.json', 'utf8'))
-          const packedPaths = new Set(files.map(({ path }) => `./${path}`))
-          const entries = {
-              'JavaScript export': packageJson.exports?.['.']?.import,
-              'TypeScript declaration': packageJson.types,
-              'TypeScript export': packageJson.exports?.['.']?.types,
-              'Stylesheet export': packageJson.exports?.['./style.css'],
-          }
-
-          for (const [label, path] of Object.entries(entries)) {
-              if (!packedPaths.has(path)) {
-                  console.error(`Missing ${label}: ${path ?? '(no path in package.json)'}`)
-                  process.exitCode = 1
-              }
-          }
-          NODE
+        run: npm run pack:release -- "$RUNNER_TEMP"
       - run: npm test
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:browser
