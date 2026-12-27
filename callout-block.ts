@@ -303,7 +303,7 @@ export class CalloutBlock implements BlockTool {
         const input = document.createElement('textarea')
         input.classList.add(styles.ceColoredBlockTitleInput)
         input.rows = 1
-        input.setAttribute('aria-label', 'Callout title')
+        input.setAttribute('aria-label', this.i18n.t('Callout title'))
         input.placeholder = defaultTitle
         input.value = this.initialTitle
         input.addEventListener('input', () => {
