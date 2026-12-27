@@ -173,6 +173,54 @@ test('saves and reloads a callout edited in Editor.js', async ({ page }) => {
     await expect(body).toHaveJSProperty('innerText', 'First line\nSecond line')
 })
 
+test('saves a cleared Callout just like an untouched empty one and keeps intentional breaks', async ({ page }) => {
+    await page.goto('/e2e/fixtures/callout.html')
+    const body = page.getByRole('textbox', { name: 'Callout text', exact: true })
+    const title = page.getByRole('textbox', { name: 'Callout title', exact: true })
+    const empty = await page.evaluate(async () => {
+        await window.editor.isReady
+        await window.editor.blocks.render({
+            blocks: [{ type: 'calloutBlock', data: { code: 'warning', title: 'Keep this title', text: '' } }],
+        })
+        return (await window.editor.save()).blocks
+    })
+    expect(empty).toHaveLength(1)
+    expect(empty[0]).toMatchObject({
+        type: 'calloutBlock',
+        data: { code: 'warning', title: 'Keep this title', text: '' },
+    })
+
+    async function saveAndReload() {
+        const blocks = await page.evaluate(async () => {
+            const data = await window.editor.save()
+            sessionStorage.setItem('saved-callout', JSON.stringify(data))
+            return data.blocks
+        })
+        await page.reload()
+        await page.evaluate(() => window.editor.isReady)
+        return blocks
+    }
+
+    await body.fill('First line')
+    await body.press('End')
+    await body.press('Enter')
+    await body.press('Enter')
+    await page.keyboard.insertText('Last line')
+    // Browsers represent a blank editable line differently. Keep the exact breaks the user entered.
+    const lines = await body.innerText()
+    expect(lines).toMatch(/^First line\n{2,}Last line$/)
+    await saveAndReload()
+    await expect(body).toHaveJSProperty('innerText', lines)
+
+    await body.click()
+    await body.press('ControlOrMeta+a')
+    await body.press('Backspace')
+    expect(await saveAndReload()).toEqual(empty)
+    await expect(body).toHaveJSProperty('innerHTML', '')
+    await expect(title).toHaveValue('Keep this title')
+    expect(await page.evaluate(async () => (await window.editor.save()).blocks)).toEqual(empty)
+})
+
 test('pastes multiline plain text at the caret and over a selection inside the callout', async ({ page, browserName }) => {
     await page.goto('/e2e/fixtures/callout.html')
     const body = page.getByRole('textbox', { name: 'Callout text', exact: true })

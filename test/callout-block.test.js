@@ -211,6 +211,29 @@ test('exposes the editable body as a named multiline textbox', () => {
     assert.equal(body.getAttribute('aria-label'), 'Callout text')
 })
 
+test('saves an empty body without changing the editable markup or block metadata', () => {
+    const tool = createBlock({ id: 'legacy-id', code: 'warning', title: 'Keep this title' })
+    const block = tool.render()
+    const body = block.querySelector('[contenteditable="true"]')
+
+    for (const html of ['', '<br>', '<div><br></div>', '<b><span></span></b>']) {
+        body.innerHTML = html
+        assert.deepEqual(tool.save(block), {
+            id: 'legacy-id',
+            code: 'warning',
+            title: 'Keep this title',
+            text: '',
+        })
+        assert.equal(body.innerHTML, html)
+    }
+})
+
+test('keeps leading, consecutive and trailing breaks around formatted text', () => {
+    const text = '<br><strong>First</strong><br><br><em>Last</em><br>'
+    const tool = createBlock({ text })
+    assert.equal(tool.save(tool.render()).text, text)
+})
+
 test('allows line breaks and saves them in the callout body', () => {
     const tool = createBlock()
     const block = tool.render()
