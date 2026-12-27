@@ -105,3 +105,18 @@ GitHub Actions выполняет `npm ci` и `npm test` на Node.js 20.19.0, 2
 npx playwright install --only-shell chromium
 npm run test:browser
 ```
+
+## Синхронизация `dev` после релиза
+
+После публикации релиза из `main` перенесите его коммиты в `dev` через pull request. Замените `vX.Y.Z` на тег релиза.
+
+```sh
+git fetch origin
+git switch -c sync/release-vX.Y.Z origin/dev
+git merge --no-ff origin/main
+git push -u origin sync/release-vX.Y.Z
+```
+
+При разрешении конфликтов сохраните более свежие изменения из `dev`. Проверьте, что версии в `package.json` и `package-lock.json` совпадают с версией релиза, а команда установки в каждом README ссылается на его тег.
+
+Откройте pull request в `dev` и дождитесь проверки содержимого пакета, тестов на всех четырёх версиях Node.js и тестов Chromium. Выберите **Create a merge commit**, чтобы сохранить историю релиза из `main`. В GitHub Actions проверьте, что те же проверки прошли на итоговом коммите `dev`.

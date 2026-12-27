@@ -105,3 +105,18 @@ For the browser integration test, install the Playwright Chromium headless shell
 npx playwright install --only-shell chromium
 npm run test:browser
 ```
+
+## Sync `dev` after a release
+
+After publishing a release from `main`, bring its commits into `dev` through a pull request. Replace `vX.Y.Z` with the release tag.
+
+```sh
+git fetch origin
+git switch -c sync/release-vX.Y.Z origin/dev
+git merge --no-ff origin/main
+git push -u origin sync/release-vX.Y.Z
+```
+
+Keep newer development changes when resolving conflicts. Verify that `package.json` and `package-lock.json` match the released version and that the install command in each README points to its tag.
+
+Open a pull request into `dev` and wait for the package contents check, all four Node.js runs, and the Chromium tests. Use **Create a merge commit** to preserve the release history from `main`. Verify the same checks on the resulting `dev` commit in GitHub Actions.
