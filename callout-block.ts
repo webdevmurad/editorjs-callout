@@ -1,5 +1,5 @@
 import type { API, BlockTool, BlockToolConstructorOptions, SanitizerConfig } from '@editorjs/editorjs'
-import DOMPurify from 'dompurify'
+import DOMPurify, { type Config as DOMPurifyConfig } from 'dompurify'
 
 import { calloutBlockIcon } from './assets/blockIcon'
 import { BLOCKS_SECTION } from './sections'
@@ -41,16 +41,61 @@ function textSanitizerRules(): Record<string, Record<string, true>> {
     }
 }
 
-function sanitizeText(text: string): string {
+function textSanitizerOptions(): DOMPurifyConfig {
     const rules = textSanitizerRules()
 
-    return DOMPurify.sanitize(text, {
+    return {
         ALLOWED_TAGS: Object.keys(rules),
         ALLOWED_ATTR: [],
         ADD_ATTR: (name, tag) => rules[tag]?.[name] === true,
         ALLOW_ARIA_ATTR: false,
         ALLOW_DATA_ATTR: false,
+    }
+}
+
+function adjacentParagraphContent(paragraph: Element, direction: 'previousSibling' | 'nextSibling'): ChildNode | null {
+    let sibling = paragraph[direction]
+    while (sibling?.nodeType === Node.TEXT_NODE && /^[\t\n\f\r ]*$/.test(sibling.textContent ?? '')) {
+        sibling.remove()
+        sibling = paragraph[direction]
+    }
+    return sibling
+}
+
+function sanitizePastedHtml(html: string, document: Document): string {
+    const fragment = DOMPurify.sanitize(html, {
+        ...textSanitizerOptions(),
+        ADD_TAGS: ['p'],
+        RETURN_DOM_FRAGMENT: true,
     })
+    if (!fragment) {
+        return ''
+    }
+
+    // Work from the last paragraph so adjacent wrappers share a single break.
+    for (const paragraph of Array.from(fragment.querySelectorAll('p, div')).reverse()) {
+        const previous = adjacentParagraphContent(paragraph, 'previousSibling')
+        const next = adjacentParagraphContent(paragraph, 'nextSibling')
+        if (previous && previous.nodeName !== 'BR') {
+            paragraph.before(document.createElement('br'))
+        }
+        if (next && next.nodeName !== 'BR') {
+            paragraph.after(document.createElement('br'))
+        }
+        if ((previous || next) && paragraph.innerHTML.trim() === '<br>') {
+            paragraph.remove()
+        } else {
+            paragraph.replaceWith(...paragraph.childNodes)
+        }
+    }
+
+    const content = document.createElement('span')
+    content.appendChild(fragment)
+    return content.textContent?.trim() || content.querySelector('br') ? content.innerHTML : ''
+}
+
+function sanitizeText(text: string): string {
+    return DOMPurify.sanitize(text, textSanitizerOptions())
 }
 
 export class CalloutBlock implements BlockTool {
@@ -198,14 +243,17 @@ export class CalloutBlock implements BlockTool {
             content.setAttribute('aria-label', this.i18n.t('Callout text'))
             content.addEventListener('paste', (event) => {
                 const clipboard = event.clipboardData
-                const text = clipboard?.getData('text/plain') ?? ''
                 if (
                     !clipboard ||
-                    !/[\r\n]/.test(text) ||
-                    clipboard.getData('text/html') ||
                     clipboard.types.includes('Files') ||
                     clipboard.types.includes('application/x-editor-js')
                 ) {
+                    return
+                }
+
+                const richText = clipboard.getData('text/html')
+                const text = clipboard.getData('text/plain')
+                if (!richText && !/[\r\n]/.test(text)) {
                     return
                 }
 
@@ -215,13 +263,17 @@ export class CalloutBlock implements BlockTool {
                     return
                 }
 
-                event.preventDefault()
-                event.stopPropagation()
-                const plainText = document.createElement('span')
-                plainText.textContent = text
-                const html = plainText.innerHTML.replace(/\r\n?|\n/g, '<br>')
+                let html = richText ? sanitizePastedHtml(richText, document) : ''
+                if (!html && text) {
+                    const plainText = document.createElement('span')
+                    plainText.textContent = text
+                    html = plainText.innerHTML.replace(/\r\n?|\n/g, '<br>')
+                }
                 // Use the browser's editing command so the insertion is undoable.
-                document.execCommand('insertHTML', false, html)
+                if (html && document.execCommand('insertHTML', false, html)) {
+                    event.preventDefault()
+                    event.stopPropagation()
+                }
             })
         }
         if (placeholder !== undefined) {
@@ -251,7 +303,7 @@ export class CalloutBlock implements BlockTool {
         const input = document.createElement('textarea')
         input.classList.add(styles.ceColoredBlockTitleInput)
         input.rows = 1
-        input.setAttribute('aria-label', 'Callout title')
+        input.setAttribute('aria-label', this.i18n.t('Callout title'))
         input.placeholder = defaultTitle
         input.value = this.initialTitle
         input.addEventListener('input', () => {

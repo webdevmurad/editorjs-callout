@@ -106,9 +106,9 @@ TypeScript users can also import `CalloutBlockConfig` and `CalloutBlockData` fro
 
 When building from the current source, Callout follows the editor container’s CSS `color-scheme`. Set `color-scheme: dark` on the container or an ancestor for a dark theme, or `color-scheme: light dark` to follow the system preference.
 
-### Translate variant labels
+### Translate variant labels and accessible field names
 
-Pass the following object as the `i18n` option in your Editor.js configuration. In `i18n.messages.tools.calloutBlock`, keep the Russian keys and replace the values with your translations. Omitted entries use the original Russian labels.
+Pass the following object as the `i18n` option in your Editor.js configuration. In `i18n.messages.tools.calloutBlock`, keep the Russian variant keys and replace the values with your translations. Variants without translations keep their original Russian labels.
 
 ```js
 const i18n = {
@@ -128,20 +128,24 @@ const i18n = {
 
 To see the translations, hover over a callout and open its six-dot settings menu. Choose a variant and clear the title field to see the translated default title. This default also appears in read-only mode. Custom titles are displayed as entered.
 
+The `Callout title` and `Callout text` keys in the same object set the names that screen readers announce for the editable title and body. For a Russian interface, add `'Callout title': 'Заголовок Callout'` and `'Callout text': 'Текст Callout'`. An omitted key keeps its default English name.
+
 ## Build from a local clone
 
 Run `npm ci` to install the locked dependencies and build the package. To rebuild after changing the source, run `npm run build`. The JavaScript, TypeScript declarations, and stylesheet are written to `dist/`. Use `npm pack` to create a tarball you can install in another project.
 
 Run `npm test` to rebuild the package and run the automated block tests.
 
-GitHub Actions runs `npm ci` and `npm test` on Node.js 20.19.0, 22.12.0, 24.x, and 26.x. The package contents check and browser test run on Node.js 24.x.
+GitHub Actions runs `npm ci` and `npm test` on Node.js 20.19.0, 22.12.0, 24.x, and 26.x. The package contents check and the separate Chromium, Firefox, and WebKit jobs run on Node.js 24.x.
 
-For the browser integration test, install the Playwright Chromium headless shell and run the browser suite.
+To run the browser suite locally, install the Playwright browsers.
 
 ```sh
-npx playwright install --only-shell chromium
+npx playwright install --only-shell chromium firefox webkit
 npm run test:browser
 ```
+
+To run only one browser, pass its project name, for example `npm run test:browser -- --project=firefox`.
 
 ## Attach the npm package to a release
 
@@ -162,4 +166,4 @@ git push -u origin sync/release-vX.Y.Z
 
 Keep newer development changes when resolving conflicts. Verify that `package.json` and `package-lock.json` match the released version and that the install command in each README points to its tag.
 
-Open a pull request into `dev` and wait for the package contents check, all four Node.js runs, and the Chromium tests. Use **Create a merge commit** to preserve the release history from `main`. Verify the same checks on the resulting `dev` commit in GitHub Actions.
+Open a pull request into `dev` and wait for the package contents check, all four Node.js runs, and the browser tests in Chromium, Firefox, and WebKit. Use **Create a merge commit** to preserve the release history from `main`. Verify the same checks on the resulting `dev` commit in GitHub Actions.
