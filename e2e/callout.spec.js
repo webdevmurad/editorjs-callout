@@ -81,6 +81,61 @@ test('Enter during IME composition keeps focus in the Callout title', async ({ p
     await expect(page.getByRole('textbox', { name: 'Callout text', exact: true })).toHaveText('Original text')
 })
 
+test('keeps independent Callout copies and distinct DOM IDs after reloading', async ({ page }) => {
+    await page.goto('/e2e/fixtures/callout.html')
+    const original = await page.evaluate(async () => {
+        await window.editor.isReady
+        const { blocks } = await window.editor.save()
+        const block = blocks[0]
+        window.editor.blocks.insert(block.type, block.data, undefined, 1, false)
+        return block
+    })
+    expect(original.data.id).toBe(original.id)
+
+    const callouts = page.locator('#editorjs [id-code]')
+    async function expectUniqueIds() {
+        await expect(callouts).toHaveCount(2)
+        const ids = await callouts.evaluateAll((elements) => elements.map((element) => element.id))
+        expect(ids[0]).toBeTruthy()
+        expect(ids[1]).toBeTruthy()
+        expect(ids[0]).not.toBe(ids[1])
+    }
+    await expectUniqueIds()
+
+    const edits = [
+        { title: 'Edited original', text: 'First body' },
+        { title: 'Edited copy', text: 'Second body' },
+    ]
+    for (const [index, edit] of edits.entries()) {
+        await callouts.nth(index).getByRole('textbox', { name: 'Callout title' }).fill(edit.title)
+        await callouts.nth(index).getByRole('textbox', { name: 'Callout text' }).fill(edit.text)
+    }
+
+    const saved = await page.evaluate(async () => {
+        const data = await window.editor.save()
+        sessionStorage.setItem('saved-callout', JSON.stringify(data))
+        return data.blocks
+    })
+    expect(saved).toHaveLength(2)
+    expect(saved[0].id).toBe(original.id)
+    expect(saved[1].id).not.toBe(original.id)
+    for (const [index, edit] of edits.entries()) {
+        expect(saved[index]).toMatchObject({ type: 'calloutBlock', data: { id: original.data.id, ...edit } })
+    }
+
+    await page.reload()
+    await page.evaluate(() => window.editor.isReady)
+    await expectUniqueIds()
+    for (const [index, edit] of edits.entries()) {
+        await expect(callouts.nth(index).getByRole('textbox', { name: 'Callout title' })).toHaveValue(edit.title)
+        await expect(callouts.nth(index).getByRole('textbox', { name: 'Callout text' })).toHaveText(edit.text)
+    }
+    expect(await page.evaluate(async () => (await window.editor.save()).blocks)).toEqual(saved)
+
+    await page.evaluate(() => window.editor.readOnly.toggle(true))
+    await expectUniqueIds()
+})
+
 test('saves and reloads a callout edited in Editor.js', async ({ page }) => {
     await page.goto('/e2e/fixtures/callout.html')
     const body = page.getByRole('textbox', { name: 'Callout text', exact: true })
