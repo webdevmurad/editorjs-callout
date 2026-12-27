@@ -350,7 +350,9 @@ export class CalloutBlock implements BlockTool {
         input.addEventListener('input', () => {
             const title = singleLineTitle(input.value)
             if (title !== input.value) {
+                const caret = singleLineTitle(input.value.slice(0, input.selectionStart)).length
                 input.value = title
+                input.setSelectionRange(caret, caret)
             }
             syncTitleLayout(heading, input)
         })
