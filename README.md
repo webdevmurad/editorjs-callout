@@ -12,10 +12,10 @@ Add notes, tips, warnings, examples, and prohibitions to Editor.js. Each block h
 
 ## Install
 
-Install [v0.2.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.2.0) from GitHub into an app that bundles ES modules and CSS. Editor.js is a peer dependency. The plugin installs DOMPurify as a runtime dependency.
+Install [v0.3.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.3.0) from GitHub into an app that bundles ES modules and CSS. Editor.js is a peer dependency. The plugin installs DOMPurify as a runtime dependency.
 
 ```sh
-npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.2.0
+npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.3.0
 ```
 
 The GitHub install builds the package from source. Use Node.js 20.19 or later on the 20.x line, 22.12 or later on the 22.x line, or Node.js 24 and later. The example below was tested with Editor.js 2.31.7.
@@ -61,7 +61,7 @@ const editor = new EditorJS({
 
 The tool key is `calloutBlock`. In saved JSON, `data.code` is one of `note`, `tip`, `warning`, `example`, or `prohibition`. An empty or unknown code uses `note`. The optional `data.title` overrides the default title. Clearing it restores the title for the selected variant. The block cleans `data.text` when loading and saving, and supports Editor.js read-only mode.
 
-In v0.2.0, press `Shift+Enter` in the callout body to start a new line. When building from the current source, `Enter` also starts a new line. To add a separate block, use the Editor.js `+` menu.
+Press `Enter` or `Shift+Enter` in the callout body to start a new line. To add a separate block, use the Editor.js `+` menu.
 
 TypeScript users can also import `CalloutBlockConfig` and `CalloutBlockData` from `editorjs-callout`.
 
@@ -105,3 +105,18 @@ For the browser integration test, install the Playwright Chromium headless shell
 npx playwright install --only-shell chromium
 npm run test:browser
 ```
+
+## Sync `dev` after a release
+
+After publishing a release from `main`, bring its commits into `dev` through a pull request. Replace `vX.Y.Z` with the release tag.
+
+```sh
+git fetch origin
+git switch -c sync/release-vX.Y.Z origin/dev
+git merge --no-ff origin/main
+git push -u origin sync/release-vX.Y.Z
+```
+
+Keep newer development changes when resolving conflicts. Verify that `package.json` and `package-lock.json` match the released version and that the install command in each README points to its tag.
+
+Open a pull request into `dev` and wait for the package contents check, all four Node.js runs, and the Chromium tests. Use **Create a merge commit** to preserve the release history from `main`. Verify the same checks on the resulting `dev` commit in GitHub Actions.
