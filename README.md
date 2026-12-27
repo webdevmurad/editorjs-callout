@@ -20,6 +20,16 @@ npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorj
 
 The GitHub install builds the package from source. Use Node.js 20.19 or later on the 20.x line, 22.12 or later on the 22.x line, or Node.js 24 and later. The example below was tested with Editor.js 2.31.7.
 
+### Install a built release archive
+
+Download `editorjs-callout-X.Y.Z.tgz` from the **Assets** section of a [GitHub Release](https://github.com/webdevmurad/editorjs-callout/releases) that includes an npm archive. Use the downloaded filename in the install command.
+
+```sh
+npm install @editorjs/editorjs@2.31.7 ./editorjs-callout-X.Y.Z.tgz
+```
+
+The archive includes the built JavaScript, TypeScript declarations, and CSS. Import them as shown below.
+
 ## Use with Editor.js
 
 Add an editor holder to the page:
@@ -105,6 +115,12 @@ For the browser integration test, install the Playwright Chromium headless shell
 npx playwright install --only-shell chromium
 npm run test:browser
 ```
+
+## Attach the npm package to a release
+
+For tags that include the **Release package** workflow, publishing a GitHub Release builds the tagged revision, checks the package version against the tag, installs the archive in a clean project, and attaches it to the release. Verify that the workflow passed and the `.tgz` appears under **Assets**.
+
+For an immutable release, push the tag and save the release as a draft. In GitHub Actions, run **Release package** with that tag before publishing the draft.
 
 ## Sync `dev` after a release
 
