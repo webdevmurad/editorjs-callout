@@ -178,6 +178,7 @@ test('loads and pastes the same paragraph breaks across repeated saves and reloa
     }, html)
     for (let cycle = 0; cycle < 3; cycle++) {
         await page.reload()
+        await page.evaluate(() => window.editor.isReady)
         await expect(body).toHaveJSProperty('innerText', expected)
         await expect(body.locator('strong')).toHaveText('line')
         await expect(body.locator('em')).toHaveText('Third')
