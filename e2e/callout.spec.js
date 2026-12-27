@@ -34,6 +34,108 @@ test('exposes distinct localized accessible names for the title and body', async
     await expect(body).toHaveAttribute('aria-multiline', 'true')
 })
 
+for (const { state, text, expected } of [
+    { state: 'empty', text: '', expected: '123' },
+    { state: 'populated', text: 'Existing text', expected: 'Existing text123' },
+    { state: 'multiline', text: '<b>First</b><div>Last</div>', expected: '<b>First</b><div>Last123</div>' },
+]) {
+    test(`Enter in the title moves the caret to the end of the ${state} Callout body`, async ({ page }) => {
+        await page.goto('/e2e/fixtures/callout.html')
+        const title = page.getByRole('textbox', { name: 'Callout title', exact: true })
+        const body = page.getByRole('textbox', { name: 'Callout text', exact: true })
+
+        await page.evaluate(async (text) => {
+            await window.editor.isReady
+            await window.editor.blocks.render({ blocks: [{ type: 'calloutBlock', data: { text } }] })
+        }, text)
+        await body.press('ControlOrMeta+Home')
+        await title.fill('Edited title')
+        await title.press('Enter')
+        await page.keyboard.type('123')
+
+        await expect(body).toBeFocused()
+        await expect(title).toHaveValue('Edited title')
+        await expect(body).toHaveJSProperty('innerText', state === 'multiline' ? 'First\nLast123' : expected)
+        const saved = await page.evaluate(() => window.editor.save())
+        expect(saved.blocks).toHaveLength(1)
+        expect(saved.blocks[0]).toMatchObject({
+            type: 'calloutBlock',
+            data: { code: 'note', title: 'Edited title', text: expected },
+        })
+    })
+}
+
+test('Enter during IME composition keeps focus in the Callout title', async ({ page }) => {
+    await page.goto('/e2e/fixtures/callout.html')
+    const title = page.getByRole('textbox', { name: 'Callout title', exact: true })
+    await title.focus()
+    const allowed = await title.evaluate((input) => input.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        isComposing: true,
+        bubbles: true,
+        cancelable: true,
+    })))
+
+    expect(allowed).toBe(true)
+    await expect(title).toBeFocused()
+    await expect(page.getByRole('textbox', { name: 'Callout text', exact: true })).toHaveText('Original text')
+})
+
+test('keeps independent Callout copies and distinct DOM IDs after reloading', async ({ page }) => {
+    await page.goto('/e2e/fixtures/callout.html')
+    const original = await page.evaluate(async () => {
+        await window.editor.isReady
+        const { blocks } = await window.editor.save()
+        const block = blocks[0]
+        window.editor.blocks.insert(block.type, block.data, undefined, 1, false)
+        return block
+    })
+    expect(original.data.id).toBe(original.id)
+
+    const callouts = page.locator('#editorjs [id-code]')
+    async function expectUniqueIds() {
+        await expect(callouts).toHaveCount(2)
+        const ids = await callouts.evaluateAll((elements) => elements.map((element) => element.id))
+        expect(ids[0]).toBeTruthy()
+        expect(ids[1]).toBeTruthy()
+        expect(ids[0]).not.toBe(ids[1])
+    }
+    await expectUniqueIds()
+
+    const edits = [
+        { title: 'Edited original', text: 'First body' },
+        { title: 'Edited copy', text: 'Second body' },
+    ]
+    for (const [index, edit] of edits.entries()) {
+        await callouts.nth(index).getByRole('textbox', { name: 'Callout title' }).fill(edit.title)
+        await callouts.nth(index).getByRole('textbox', { name: 'Callout text' }).fill(edit.text)
+    }
+
+    const saved = await page.evaluate(async () => {
+        const data = await window.editor.save()
+        sessionStorage.setItem('saved-callout', JSON.stringify(data))
+        return data.blocks
+    })
+    expect(saved).toHaveLength(2)
+    expect(saved[0].id).toBe(original.id)
+    expect(saved[1].id).not.toBe(original.id)
+    for (const [index, edit] of edits.entries()) {
+        expect(saved[index]).toMatchObject({ type: 'calloutBlock', data: { id: original.data.id, ...edit } })
+    }
+
+    await page.reload()
+    await page.evaluate(() => window.editor.isReady)
+    await expectUniqueIds()
+    for (const [index, edit] of edits.entries()) {
+        await expect(callouts.nth(index).getByRole('textbox', { name: 'Callout title' })).toHaveValue(edit.title)
+        await expect(callouts.nth(index).getByRole('textbox', { name: 'Callout text' })).toHaveText(edit.text)
+    }
+    expect(await page.evaluate(async () => (await window.editor.save()).blocks)).toEqual(saved)
+
+    await page.evaluate(() => window.editor.readOnly.toggle(true))
+    await expectUniqueIds()
+})
+
 test('saves and reloads a callout edited in Editor.js', async ({ page }) => {
     await page.goto('/e2e/fixtures/callout.html')
     const body = page.getByRole('textbox', { name: 'Callout text', exact: true })
@@ -106,49 +208,133 @@ test('pastes multiline plain text at the caret and over a selection inside the c
     await expect(body).toHaveJSProperty('innerText', expectedText)
 })
 
-test('pastes and reloads formatted paragraphs within one callout', async ({ page, browserName }) => {
+test('loads and pastes the same paragraph breaks across repeated saves and reloads', async ({ page, browserName }) => {
+    const html = [
+        '<p>First <strong style="color: red">line</strong></p>',
+        '<p>Second</p>',
+        '<p><br></p>',
+        '<p><em>Third</em> <a href="https://example.com/" title="extra">line</a></p>',
+        '<div>Fourth<br>Fifth</div>',
+    ].join('\n')
+    const expected = 'First line\nSecond\n\nThird line\nFourth\nFifth'
     await page.goto('/e2e/fixtures/callout.html')
     const body = page.getByRole('textbox', { name: 'Callout text', exact: true })
-    const expectedText = 'Start[First line\n\nSecond line]End'
+    // Start with an empty block because clearing a populated one can leave a browser-generated <br>.
+    await page.evaluate(async () => {
+        await window.editor.isReady
+        await window.editor.blocks.render({ blocks: [{ type: 'calloutBlock', data: { text: '' } }] })
+    })
+    await body.focus()
+    await paste(body, browserName, { 'text/html': html, 'text/plain': expected })
+    await expect(body).toHaveJSProperty('innerText', expected)
 
-    const formattedText = {
-        'text/plain': 'First line\n\nSecond line',
-        'text/html': [
+    await page.evaluate((text) => {
+        sessionStorage.setItem('saved-callout', JSON.stringify({ blocks: [{ type: 'calloutBlock', data: { text } }] }))
+    }, html)
+    for (let cycle = 0; cycle < 3; cycle++) {
+        await page.reload()
+        await page.evaluate(() => window.editor.isReady)
+        await expect(body).toHaveJSProperty('innerText', expected)
+        await expect(body.locator('strong')).toHaveText('line')
+        await expect(body.locator('em')).toHaveText('Third')
+        await expect(body.getByRole('link')).toHaveAttribute('href', 'https://example.com/')
+        await expect(body.locator('p, [style], [title]')).toHaveCount(0)
+
+        const saved = await page.evaluate(async () => {
+            const data = await window.editor.save()
+            sessionStorage.setItem('saved-callout', JSON.stringify(data))
+            return data
+        })
+        expect(saved.blocks).toHaveLength(1)
+        expect(saved.blocks[0].type).toBe('calloutBlock')
+    }
+
+    await page.evaluate(() => window.editor.readOnly.toggle(true))
+    await expect(page.locator('[id-code] [contenteditable="false"]')).toHaveJSProperty('innerText', expected)
+})
+
+for (const { name, html, text, bold, italic, link } of [
+    {
+        name: 'formatted paragraphs',
+        html: [
             '<p>First <strong style="color: red">line</strong></p>',
             '<p><br></p>',
             '<div><em>Second</em> <a href="https://example.com/" title="extra">line</a></div>',
         ].join('\n'),
-    }
+        text: 'First line\n\nSecond line',
+        bold: 'line',
+        italic: 'Second',
+        link: 'line',
+    },
+    {
+        name: 'ordered and unordered lists',
+        html: [
+            '<ul>',
+            '  <li><strong style="color: red">One</strong></li>',
+            '  <li>Two<ol><li><em>Three</em></li><li>Four</li></ol></li>',
+            '</ul>',
+            '<ol><li>Five</li><li><a href="https://example.com/" title="extra">Six</a></li></ol>',
+        ].join('\n'),
+        text: 'One\nTwo\nThree\nFour\nFive\nSix',
+        bold: 'One',
+        italic: 'Three',
+        link: 'Six',
+    },
+    {
+        name: 'table rows and cells',
+        html: [
+            '<table>',
+            '<thead><tr><th><strong style="color: red">One</strong></th>\n<th>Two</th></tr></thead>',
+            '<tbody>',
+            '  <tr><td><p><em>Three</em></p></td>\n<td>Four</td></tr>',
+            '  <tr><td>Five</td><td><a href="https://example.com/" title="extra">Six</a></td></tr>',
+            '</tbody>',
+            '</table>',
+        ].join('\n'),
+        text: 'One · Two\nThree · Four\nFive · Six',
+        bold: 'One',
+        italic: 'Three',
+        link: 'Six',
+    },
+]) {
+    test(`pastes and reloads ${name} within one callout`, async ({ page, browserName }) => {
+        await page.goto('/e2e/fixtures/callout.html')
+        const body = page.getByRole('textbox', { name: 'Callout text', exact: true })
+        const clipboard = { 'text/html': html, 'text/plain': text }
+        const expected = `Start[${text}]End`
 
-    await body.fill('Start[]End')
-    await body.evaluate((element) => window.getSelection().collapse(element.firstChild, 'Start['.length))
-    await paste(body, browserName, formattedText)
-    await expect(body).toHaveJSProperty('innerText', expectedText)
-    await body.press('ControlOrMeta+z')
-    await expect(body).toHaveJSProperty('innerText', 'Start[]End')
+        await body.fill('Start[]End')
+        await body.evaluate((element) => window.getSelection().collapse(element.firstChild, 'Start['.length))
+        await paste(body, browserName, clipboard)
+        await expect(body).toHaveJSProperty('innerText', expected)
+        await body.press('ControlOrMeta+z')
+        await expect(body).toHaveJSProperty('innerText', 'Start[]End')
 
-    await body.fill('Start[replace me]End')
-    await body.evaluate((element) => {
-        window.getSelection().setBaseAndExtent(element.firstChild, 'Start['.length, element.firstChild, 'Start[replace me'.length)
+        await body.fill('Start[replace me]End')
+        await body.evaluate((element) => {
+            window.getSelection().setBaseAndExtent(element.firstChild, 'Start['.length, element.firstChild, 'Start[replace me'.length)
+        })
+        await paste(body, browserName, clipboard)
+        await expect(body).toHaveJSProperty('innerText', expected)
+        await expect(body.locator('ul, ol, li, table, tr, th, td, [style], [title]')).toHaveCount(0)
+
+        const pastedLink = body.getByRole('link', { name: link, exact: true })
+        await expect(pastedLink).toHaveAttribute('href', 'https://example.com/')
+
+        const saved = await page.evaluate(async () => {
+            const data = await window.editor.save()
+            sessionStorage.setItem('saved-callout', JSON.stringify(data))
+            return data
+        })
+        expect(saved.blocks).toHaveLength(1)
+        expect(saved.blocks[0]).toMatchObject({ type: 'calloutBlock', data: { code: 'note', title: 'Original title' } })
+        await body.press('ControlOrMeta+z')
+        await expect(body).toHaveJSProperty('innerText', 'Start[replace me]End')
+
+        await page.reload()
+        await expect(body).toHaveJSProperty('innerText', expected)
+        await expect(body.locator('strong, b')).toHaveText(bold)
+        await expect(body.locator('em, i')).toHaveText(italic)
+        await expect(pastedLink).toHaveAttribute('href', 'https://example.com/')
     })
-    await paste(body, browserName, formattedText)
-    await expect(body).toHaveJSProperty('innerText', expectedText)
-    const link = body.getByRole('link', { name: 'line', exact: true })
-    await expect(link).toHaveAttribute('href', 'https://example.com/')
-    await expect(link).not.toHaveAttribute('title')
-    await expect(body.locator('strong, b')).not.toHaveAttribute('style')
-
-    const saved = await page.evaluate(async () => {
-        const data = await window.editor.save()
-        sessionStorage.setItem('saved-callout', JSON.stringify(data))
-        return data
-    })
-    expect(saved.blocks).toHaveLength(1)
-    expect(saved.blocks[0]).toMatchObject({ type: 'calloutBlock', data: { code: 'note', title: 'Original title' } })
-
-    await page.reload()
-    await expect(body).toHaveJSProperty('innerText', expectedText)
-    await expect(body.locator('strong, b')).toHaveText('line')
-    await expect(body.locator('em, i')).toHaveText('Second')
-    await expect(link).toHaveAttribute('href', 'https://example.com/')
-})
+}

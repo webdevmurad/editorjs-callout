@@ -98,6 +98,9 @@ TypeScript users can also import `CalloutBlockConfig` and `CalloutBlockData` fro
 }
 ```
 
+- Use the top-level block `id` with the Editor.js API. Inserting a copy with `editor.blocks.insert()` and the same `data` gives the copy a new block ID.
+- Callout preserves the legacy `data.id` on save. If it is missing, blank, `null`, or the string `"null"`, Callout uses the Editor.js block ID. Copies can share the same `data.id`.
+- Each Callout instance gets a unique HTML `id` for its wrapper. This DOM ID can change on reload and is never written to the saved JSON.
 - `data.code` is the stable variant key, independent of the displayed label. Use `note`, `tip`, `warning`, `example`, or `prohibition`. An empty or unknown code uses `note`.
 - `data.title` is an optional plain-text title. Omitting it or clearing the field restores the selected variant’s default title.
 - `data.text` is the formatted HTML body. The block sanitizes it when loading and saving, keeping supported formatting such as `<b>`.

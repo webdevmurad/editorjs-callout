@@ -20,6 +20,16 @@ export type CalloutBlockConfig = {
 
 type Section = (typeof BLOCKS_SECTION)[number]
 
+let nextDomId = 1
+
+function createDomId(): string {
+    let id: string
+    do {
+        id = `editorjs-callout-${nextDomId++}`
+    } while (document.getElementById(id))
+    return id
+}
+
 function singleLineTitle(title: string): string {
     return title.replace(/[\r\n]+/g, ' ')
 }
@@ -53,40 +63,67 @@ function textSanitizerOptions(): DOMPurifyConfig {
     }
 }
 
-function adjacentParagraphContent(paragraph: Element, direction: 'previousSibling' | 'nextSibling'): ChildNode | null {
-    let sibling = paragraph[direction]
-    while (sibling?.nodeType === Node.TEXT_NODE && /^[\t\n\f\r ]*$/.test(sibling.textContent ?? '')) {
+function adjacentContent(element: Element, direction: 'previousSibling' | 'nextSibling'): ChildNode | null {
+    let sibling = element[direction]
+    while (sibling?.nodeType === element.TEXT_NODE && /^[\t\n\f\r ]*$/.test(sibling.textContent ?? '')) {
         sibling.remove()
-        sibling = paragraph[direction]
+        sibling = element[direction]
     }
     return sibling
 }
 
-function sanitizePastedHtml(html: string, document: Document): string {
-    const fragment = DOMPurify.sanitize(html, {
-        ...textSanitizerOptions(),
-        ADD_TAGS: ['p'],
-        RETURN_DOM_FRAGMENT: true,
-    })
-    if (!fragment) {
-        return ''
-    }
+function flattenBlocks(fragment: DocumentFragment, selector: string): void {
+    const document = fragment.ownerDocument
+    // Process children before their containers so adjacent blocks share a single break.
+    for (const block of Array.from(fragment.querySelectorAll(selector)).reverse()) {
+        const previous = adjacentContent(block, 'previousSibling')
+        const next = adjacentContent(block, 'nextSibling')
+        if (block.matches('th, td')) {
+            if (previous) {
+                block.before(' · ')
+            }
+            block.replaceWith(...block.childNodes)
+            continue
+        }
 
-    // Work from the last paragraph so adjacent wrappers share a single break.
-    for (const paragraph of Array.from(fragment.querySelectorAll('p, div')).reverse()) {
-        const previous = adjacentParagraphContent(paragraph, 'previousSibling')
-        const next = adjacentParagraphContent(paragraph, 'nextSibling')
         if (previous && previous.nodeName !== 'BR') {
-            paragraph.before(document.createElement('br'))
+            block.before(document.createElement('br'))
         }
         if (next && next.nodeName !== 'BR') {
-            paragraph.after(document.createElement('br'))
+            block.after(document.createElement('br'))
         }
-        if ((previous || next) && paragraph.innerHTML.trim() === '<br>') {
-            paragraph.remove()
-        } else {
-            paragraph.replaceWith(...paragraph.childNodes)
+        if ((previous || next) && block.innerHTML.trim() === '<br>') {
+            block.remove()
+            continue
         }
+        // The boundary above already supplies a break after this line.
+        if (next && block.lastChild?.nodeName === 'BR') {
+            block.lastChild.remove()
+        }
+        block.replaceWith(...block.childNodes)
+    }
+}
+
+function sanitizeBlockHtml(html: string, source: 'paste' | 'stored'): DocumentFragment | null {
+    const blockTags = source === 'paste'
+        ? ['div', 'p', 'ul', 'ol', 'li', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td']
+        : ['div', 'p']
+    const fragment = DOMPurify.sanitize(html, {
+        ...textSanitizerOptions(),
+        ADD_TAGS: blockTags,
+        RETURN_DOM_FRAGMENT: true,
+    })
+    // Leave existing Editor.js line markup intact when no stored paragraphs need converting.
+    if (fragment && (source === 'paste' || fragment.querySelector('p'))) {
+        flattenBlocks(fragment, blockTags.join(','))
+    }
+    return fragment
+}
+
+function sanitizePastedHtml(html: string, document: Document): string {
+    const fragment = sanitizeBlockHtml(html, 'paste')
+    if (!fragment) {
+        return ''
     }
 
     const content = document.createElement('span')
@@ -101,6 +138,7 @@ function sanitizeText(text: string): string {
 export class CalloutBlock implements BlockTool {
     private readonly readOnly: boolean
     private readonly i18n: API['i18n']
+    private readonly dataId: string
     private readonly initialTitle: string
     private readonly element: HTMLDivElement
 
@@ -140,11 +178,11 @@ export class CalloutBlock implements BlockTool {
 
         const section = this.getSelectedData(data?.code) ?? BLOCKS_SECTION[0]
         const legacyId = typeof data?.id === 'string' ? data.id.trim() : ''
-        const id = legacyId && legacyId !== 'null' ? legacyId : block.id
+        this.dataId = legacyId && legacyId !== 'null' ? legacyId : block.id
         const text = typeof data?.text === 'string' ? data.text : ''
         const placeholder = readOnly ? undefined : this.i18n.t(config?.placeholder ?? '')
 
-        this.element = this.createBlock(section, id, text, placeholder)
+        this.element = this.createBlock(section, text, placeholder)
     }
 
     render(): HTMLDivElement {
@@ -172,7 +210,7 @@ export class CalloutBlock implements BlockTool {
         const title = singleLineTitle(titleInput?.value ?? this.initialTitle).trim()
 
         return {
-            id: blockContent.getAttribute('id'),
+            id: this.dataId,
             code: blockContent.getAttribute('id-code'),
             ...(title ? { title } : {}),
             text: sanitizeText(content?.innerHTML ?? ''),
@@ -217,24 +255,23 @@ export class CalloutBlock implements BlockTool {
 
     private createBlock(
         section: Section,
-        id: string,
         text: string,
         placeholder?: string,
     ): HTMLDivElement {
         const wrapper = document.createElement('div')
         wrapper.classList.add(styles.ceColoredBlock, section.class)
         wrapper.setAttribute('id-code', section.code)
-        wrapper.id = id
+        wrapper.id = createDomId()
 
+        const content = document.createElement('div')
         const header = document.createElement('div')
         header.classList.add(styles.ceColoredBlockHeader)
 
         const icon = document.createElement('span')
         icon.classList.add(styles.ceColoredBlockIcon)
         icon.innerHTML = section.icon
-        header.append(icon, this.createTitle(this.i18n.t(section.headerText)))
+        header.append(icon, this.createTitle(this.i18n.t(section.headerText), content))
 
-        const content = document.createElement('div')
         content.classList.add(styles.ceColoredBlockText)
         content.contentEditable = this.readOnly ? 'false' : 'true'
         if (!this.readOnly) {
@@ -280,7 +317,10 @@ export class CalloutBlock implements BlockTool {
             content.dataset.placeholder = placeholder
         }
 
-        content.innerHTML = sanitizeText(text)
+        const fragment = sanitizeBlockHtml(text, 'stored')
+        if (fragment) {
+            content.appendChild(fragment)
+        }
 
         const body = document.createElement('div')
         body.classList.add(styles.ceColoredBlockBody)
@@ -291,7 +331,7 @@ export class CalloutBlock implements BlockTool {
         return wrapper
     }
 
-    private createTitle(defaultTitle: string): HTMLHeadingElement {
+    private createTitle(defaultTitle: string, content: HTMLDivElement): HTMLHeadingElement {
         const heading = document.createElement('h3')
         heading.classList.add(styles.ceColoredBlockTitle)
 
@@ -325,7 +365,13 @@ export class CalloutBlock implements BlockTool {
             event.stopPropagation()
             if (!event.isComposing) {
                 event.preventDefault()
-                input.blur()
+                content.focus()
+                // Firefox inserts a new line when the caret sits outside the final line's div.
+                let line = content
+                while (line.lastChild instanceof HTMLDivElement) {
+                    line = line.lastChild
+                }
+                line.ownerDocument.getSelection()?.collapse(line, line.childNodes.length)
             }
         })
 
