@@ -106,49 +106,88 @@ test('pastes multiline plain text at the caret and over a selection inside the c
     await expect(body).toHaveJSProperty('innerText', expectedText)
 })
 
-test('pastes and reloads formatted paragraphs within one callout', async ({ page, browserName }) => {
-    await page.goto('/e2e/fixtures/callout.html')
-    const body = page.getByRole('textbox', { name: 'Callout text', exact: true })
-    const expectedText = 'Start[First line\n\nSecond line]End'
-
-    const formattedText = {
-        'text/plain': 'First line\n\nSecond line',
-        'text/html': [
+for (const { name, html, text, bold, italic, link } of [
+    {
+        name: 'formatted paragraphs',
+        html: [
             '<p>First <strong style="color: red">line</strong></p>',
             '<p><br></p>',
             '<div><em>Second</em> <a href="https://example.com/" title="extra">line</a></div>',
         ].join('\n'),
-    }
+        text: 'First line\n\nSecond line',
+        bold: 'line',
+        italic: 'Second',
+        link: 'line',
+    },
+    {
+        name: 'ordered and unordered lists',
+        html: [
+            '<ul>',
+            '  <li><strong style="color: red">One</strong></li>',
+            '  <li>Two<ol><li><em>Three</em></li><li>Four</li></ol></li>',
+            '</ul>',
+            '<ol><li>Five</li><li><a href="https://example.com/" title="extra">Six</a></li></ol>',
+        ].join('\n'),
+        text: 'One\nTwo\nThree\nFour\nFive\nSix',
+        bold: 'One',
+        italic: 'Three',
+        link: 'Six',
+    },
+    {
+        name: 'table rows and cells',
+        html: [
+            '<table>',
+            '<thead><tr><th><strong style="color: red">One</strong></th>\n<th>Two</th></tr></thead>',
+            '<tbody>',
+            '  <tr><td><p><em>Three</em></p></td>\n<td>Four</td></tr>',
+            '  <tr><td>Five</td><td><a href="https://example.com/" title="extra">Six</a></td></tr>',
+            '</tbody>',
+            '</table>',
+        ].join('\n'),
+        text: 'One · Two\nThree · Four\nFive · Six',
+        bold: 'One',
+        italic: 'Three',
+        link: 'Six',
+    },
+]) {
+    test(`pastes and reloads ${name} within one callout`, async ({ page, browserName }) => {
+        await page.goto('/e2e/fixtures/callout.html')
+        const body = page.getByRole('textbox', { name: 'Callout text', exact: true })
+        const clipboard = { 'text/html': html, 'text/plain': text }
+        const expected = `Start[${text}]End`
 
-    await body.fill('Start[]End')
-    await body.evaluate((element) => window.getSelection().collapse(element.firstChild, 'Start['.length))
-    await paste(body, browserName, formattedText)
-    await expect(body).toHaveJSProperty('innerText', expectedText)
-    await body.press('ControlOrMeta+z')
-    await expect(body).toHaveJSProperty('innerText', 'Start[]End')
+        await body.fill('Start[]End')
+        await body.evaluate((element) => window.getSelection().collapse(element.firstChild, 'Start['.length))
+        await paste(body, browserName, clipboard)
+        await expect(body).toHaveJSProperty('innerText', expected)
+        await body.press('ControlOrMeta+z')
+        await expect(body).toHaveJSProperty('innerText', 'Start[]End')
 
-    await body.fill('Start[replace me]End')
-    await body.evaluate((element) => {
-        window.getSelection().setBaseAndExtent(element.firstChild, 'Start['.length, element.firstChild, 'Start[replace me'.length)
+        await body.fill('Start[replace me]End')
+        await body.evaluate((element) => {
+            window.getSelection().setBaseAndExtent(element.firstChild, 'Start['.length, element.firstChild, 'Start[replace me'.length)
+        })
+        await paste(body, browserName, clipboard)
+        await expect(body).toHaveJSProperty('innerText', expected)
+        await expect(body.locator('ul, ol, li, table, tr, th, td, [style], [title]')).toHaveCount(0)
+
+        const pastedLink = body.getByRole('link', { name: link, exact: true })
+        await expect(pastedLink).toHaveAttribute('href', 'https://example.com/')
+
+        const saved = await page.evaluate(async () => {
+            const data = await window.editor.save()
+            sessionStorage.setItem('saved-callout', JSON.stringify(data))
+            return data
+        })
+        expect(saved.blocks).toHaveLength(1)
+        expect(saved.blocks[0]).toMatchObject({ type: 'calloutBlock', data: { code: 'note', title: 'Original title' } })
+        await body.press('ControlOrMeta+z')
+        await expect(body).toHaveJSProperty('innerText', 'Start[replace me]End')
+
+        await page.reload()
+        await expect(body).toHaveJSProperty('innerText', expected)
+        await expect(body.locator('strong, b')).toHaveText(bold)
+        await expect(body.locator('em, i')).toHaveText(italic)
+        await expect(pastedLink).toHaveAttribute('href', 'https://example.com/')
     })
-    await paste(body, browserName, formattedText)
-    await expect(body).toHaveJSProperty('innerText', expectedText)
-    const link = body.getByRole('link', { name: 'line', exact: true })
-    await expect(link).toHaveAttribute('href', 'https://example.com/')
-    await expect(link).not.toHaveAttribute('title')
-    await expect(body.locator('strong, b')).not.toHaveAttribute('style')
-
-    const saved = await page.evaluate(async () => {
-        const data = await window.editor.save()
-        sessionStorage.setItem('saved-callout', JSON.stringify(data))
-        return data
-    })
-    expect(saved.blocks).toHaveLength(1)
-    expect(saved.blocks[0]).toMatchObject({ type: 'calloutBlock', data: { code: 'note', title: 'Original title' } })
-
-    await page.reload()
-    await expect(body).toHaveJSProperty('innerText', expectedText)
-    await expect(body.locator('strong, b')).toHaveText('line')
-    await expect(body.locator('em, i')).toHaveText('Second')
-    await expect(link).toHaveAttribute('href', 'https://example.com/')
-})
+}

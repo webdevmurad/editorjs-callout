@@ -53,39 +53,49 @@ function textSanitizerOptions(): DOMPurifyConfig {
     }
 }
 
-function adjacentParagraphContent(paragraph: Element, direction: 'previousSibling' | 'nextSibling'): ChildNode | null {
-    let sibling = paragraph[direction]
+function adjacentContent(element: Element, direction: 'previousSibling' | 'nextSibling'): ChildNode | null {
+    let sibling = element[direction]
     while (sibling?.nodeType === Node.TEXT_NODE && /^[\t\n\f\r ]*$/.test(sibling.textContent ?? '')) {
         sibling.remove()
-        sibling = paragraph[direction]
+        sibling = element[direction]
     }
     return sibling
 }
 
 function sanitizePastedHtml(html: string, document: Document): string {
+    // Keep structural tags only until their boundaries have been converted to text and line breaks.
+    const blockTags = ['div', 'p', 'ul', 'ol', 'li', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td']
     const fragment = DOMPurify.sanitize(html, {
         ...textSanitizerOptions(),
-        ADD_TAGS: ['p'],
+        ADD_TAGS: blockTags,
         RETURN_DOM_FRAGMENT: true,
     })
     if (!fragment) {
         return ''
     }
 
-    // Work from the last paragraph so adjacent wrappers share a single break.
-    for (const paragraph of Array.from(fragment.querySelectorAll('p, div')).reverse()) {
-        const previous = adjacentParagraphContent(paragraph, 'previousSibling')
-        const next = adjacentParagraphContent(paragraph, 'nextSibling')
+    // Process children before their containers so adjacent blocks share a single break.
+    for (const block of Array.from(fragment.querySelectorAll(blockTags.join(','))).reverse()) {
+        const previous = adjacentContent(block, 'previousSibling')
+        const next = adjacentContent(block, 'nextSibling')
+        if (block.matches('th, td')) {
+            if (previous) {
+                block.before(' · ')
+            }
+            block.replaceWith(...block.childNodes)
+            continue
+        }
+
         if (previous && previous.nodeName !== 'BR') {
-            paragraph.before(document.createElement('br'))
+            block.before(document.createElement('br'))
         }
         if (next && next.nodeName !== 'BR') {
-            paragraph.after(document.createElement('br'))
+            block.after(document.createElement('br'))
         }
-        if ((previous || next) && paragraph.innerHTML.trim() === '<br>') {
-            paragraph.remove()
+        if ((previous || next) && block.innerHTML.trim() === '<br>') {
+            block.remove()
         } else {
-            paragraph.replaceWith(...paragraph.childNodes)
+            block.replaceWith(...block.childNodes)
         }
     }
 
