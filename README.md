@@ -12,20 +12,20 @@ Add notes, tips, warnings, examples, and prohibitions to Editor.js. Each block h
 
 ## Install
 
-Install [v0.3.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.3.0) from GitHub into an app that bundles ES modules and CSS. Editor.js is a peer dependency. The plugin installs DOMPurify as a runtime dependency.
+Install [v0.4.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.4.0) from GitHub into an app that bundles ES modules and CSS. Editor.js is a peer dependency. The plugin installs DOMPurify as a runtime dependency.
 
 ```sh
-npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.3.0
+npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.4.0
 ```
 
 The GitHub install builds the package from source. Use Node.js 20.19 or later on the 20.x line, 22.12 or later on the 22.x line, or Node.js 24 and later. The example below was tested with Editor.js 2.31.7.
 
 ### Install a built release archive
 
-Download `editorjs-callout-X.Y.Z.tgz` from the **Assets** section of a [GitHub Release](https://github.com/webdevmurad/editorjs-callout/releases) that includes an npm archive. Use the downloaded filename in the install command.
+Download the npm archive from the **Assets** section of the release into your project directory and run the command below there. [editorjs-callout-0.4.0.tgz](https://github.com/webdevmurad/editorjs-callout/releases/download/v0.4.0/editorjs-callout-0.4.0.tgz)
 
 ```sh
-npm install @editorjs/editorjs@2.31.7 ./editorjs-callout-X.Y.Z.tgz
+npm install @editorjs/editorjs@2.31.7 ./editorjs-callout-0.4.0.tgz
 ```
 
 The archive includes the built JavaScript, TypeScript declarations, and CSS. Import them as shown below.
