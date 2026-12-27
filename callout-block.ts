@@ -196,6 +196,33 @@ export class CalloutBlock implements BlockTool {
             content.setAttribute('role', 'textbox')
             content.setAttribute('aria-multiline', 'true')
             content.setAttribute('aria-label', this.i18n.t('Callout text'))
+            content.addEventListener('paste', (event) => {
+                const clipboard = event.clipboardData
+                const text = clipboard?.getData('text/plain') ?? ''
+                if (
+                    !clipboard ||
+                    !/[\r\n]/.test(text) ||
+                    clipboard.getData('text/html') ||
+                    clipboard.types.includes('Files') ||
+                    clipboard.types.includes('application/x-editor-js')
+                ) {
+                    return
+                }
+
+                const document = content.ownerDocument
+                const selection = document.getSelection()
+                if (!content.contains(selection?.anchorNode ?? null) || !content.contains(selection?.focusNode ?? null)) {
+                    return
+                }
+
+                event.preventDefault()
+                event.stopPropagation()
+                const plainText = document.createElement('span')
+                plainText.textContent = text
+                const html = plainText.innerHTML.replace(/\r\n?|\n/g, '<br>')
+                // Use the browser's editing command so the insertion is undoable.
+                document.execCommand('insertHTML', false, html)
+            })
         }
         if (placeholder !== undefined) {
             content.dataset.placeholder = placeholder
