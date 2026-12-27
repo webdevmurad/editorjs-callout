@@ -236,15 +236,15 @@ export class CalloutBlock implements BlockTool {
         wrapper.setAttribute('id-code', section.code)
         wrapper.id = id
 
+        const content = document.createElement('div')
         const header = document.createElement('div')
         header.classList.add(styles.ceColoredBlockHeader)
 
         const icon = document.createElement('span')
         icon.classList.add(styles.ceColoredBlockIcon)
         icon.innerHTML = section.icon
-        header.append(icon, this.createTitle(this.i18n.t(section.headerText)))
+        header.append(icon, this.createTitle(this.i18n.t(section.headerText), content))
 
-        const content = document.createElement('div')
         content.classList.add(styles.ceColoredBlockText)
         content.contentEditable = this.readOnly ? 'false' : 'true'
         if (!this.readOnly) {
@@ -301,7 +301,7 @@ export class CalloutBlock implements BlockTool {
         return wrapper
     }
 
-    private createTitle(defaultTitle: string): HTMLHeadingElement {
+    private createTitle(defaultTitle: string, content: HTMLDivElement): HTMLHeadingElement {
         const heading = document.createElement('h3')
         heading.classList.add(styles.ceColoredBlockTitle)
 
@@ -335,7 +335,13 @@ export class CalloutBlock implements BlockTool {
             event.stopPropagation()
             if (!event.isComposing) {
                 event.preventDefault()
-                input.blur()
+                content.focus()
+                // Firefox inserts a new line when the caret sits outside the final line's div.
+                let line = content
+                while (line.lastChild instanceof HTMLDivElement) {
+                    line = line.lastChild
+                }
+                line.ownerDocument.getSelection()?.collapse(line, line.childNodes.length)
             }
         })
 

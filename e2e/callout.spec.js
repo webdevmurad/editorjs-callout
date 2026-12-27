@@ -34,6 +34,53 @@ test('exposes distinct localized accessible names for the title and body', async
     await expect(body).toHaveAttribute('aria-multiline', 'true')
 })
 
+for (const { state, text, expected } of [
+    { state: 'empty', text: '', expected: '123' },
+    { state: 'populated', text: 'Existing text', expected: 'Existing text123' },
+    { state: 'multiline', text: '<b>First</b><div>Last</div>', expected: '<b>First</b><div>Last123</div>' },
+]) {
+    test(`Enter in the title moves the caret to the end of the ${state} Callout body`, async ({ page }) => {
+        await page.goto('/e2e/fixtures/callout.html')
+        const title = page.getByRole('textbox', { name: 'Callout title', exact: true })
+        const body = page.getByRole('textbox', { name: 'Callout text', exact: true })
+
+        await page.evaluate(async (text) => {
+            await window.editor.isReady
+            await window.editor.blocks.render({ blocks: [{ type: 'calloutBlock', data: { text } }] })
+        }, text)
+        await body.press('ControlOrMeta+Home')
+        await title.fill('Edited title')
+        await title.press('Enter')
+        await page.keyboard.type('123')
+
+        await expect(body).toBeFocused()
+        await expect(title).toHaveValue('Edited title')
+        await expect(body).toHaveJSProperty('innerText', state === 'multiline' ? 'First\nLast123' : expected)
+        const saved = await page.evaluate(() => window.editor.save())
+        expect(saved.blocks).toHaveLength(1)
+        expect(saved.blocks[0]).toMatchObject({
+            type: 'calloutBlock',
+            data: { code: 'note', title: 'Edited title', text: expected },
+        })
+    })
+}
+
+test('Enter during IME composition keeps focus in the Callout title', async ({ page }) => {
+    await page.goto('/e2e/fixtures/callout.html')
+    const title = page.getByRole('textbox', { name: 'Callout title', exact: true })
+    await title.focus()
+    const allowed = await title.evaluate((input) => input.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        isComposing: true,
+        bubbles: true,
+        cancelable: true,
+    })))
+
+    expect(allowed).toBe(true)
+    await expect(title).toBeFocused()
+    await expect(page.getByRole('textbox', { name: 'Callout text', exact: true })).toHaveText('Original text')
+})
+
 test('saves and reloads a callout edited in Editor.js', async ({ page }) => {
     await page.goto('/e2e/fixtures/callout.html')
     const body = page.getByRole('textbox', { name: 'Callout text', exact: true })
