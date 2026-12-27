@@ -12,20 +12,20 @@
 
 ## Установка
 
-Установите [v0.5.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.5.0) с GitHub в приложение со сборкой ES-модулей и CSS. Для работы плагина нужен Editor.js. DOMPurify устанавливается вместе с плагином.
+Установите [v0.5.1](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.5.1) с GitHub в приложение со сборкой ES-модулей и CSS. Для работы плагина нужен Editor.js. DOMPurify устанавливается вместе с плагином.
 
 ```sh
-npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.5.0
+npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.5.1
 ```
 
 При установке с GitHub пакет собирается из исходников. Используйте Node.js 20.19 или новее в ветке 20.x, 22.12 или новее в ветке 22.x либо Node.js 24 и выше. Пример ниже проверен с Editor.js 2.31.7.
 
 ### Установка из готового архива релиза
 
-Скачайте npm-архив из раздела **Assets** релиза в каталог проекта и выполните в нём команду ниже. [editorjs-callout-0.5.0.tgz](https://github.com/webdevmurad/editorjs-callout/releases/download/v0.5.0/editorjs-callout-0.5.0.tgz)
+Скачайте npm-архив из раздела **Assets** релиза в каталог проекта и выполните в нём команду ниже. [editorjs-callout-0.5.1.tgz](https://github.com/webdevmurad/editorjs-callout/releases/download/v0.5.1/editorjs-callout-0.5.1.tgz)
 
 ```sh
-npm install @editorjs/editorjs@2.31.7 ./editorjs-callout-0.5.0.tgz
+npm install @editorjs/editorjs@2.31.7 ./editorjs-callout-0.5.1.tgz
 ```
 
 В архив входят собранный JavaScript, декларации TypeScript и CSS. Подключите их, как показано в примере ниже.
