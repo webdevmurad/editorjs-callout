@@ -69,11 +69,38 @@ const editor = new EditorJS({
 })
 ```
 
-The tool key is `calloutBlock`. In saved JSON, `data.code` is one of `note`, `tip`, `warning`, `example`, or `prohibition`. An empty or unknown code uses `note`. The optional `data.title` overrides the default title. Clearing it restores the title for the selected variant. The block cleans `data.text` when loading and saving, and supports Editor.js read-only mode.
+The tool key is `calloutBlock`. The block supports Editor.js read-only mode.
 
 Press `Enter` or `Shift+Enter` in the callout body to start a new line. To add a separate block, use the Editor.js `+` menu.
 
 TypeScript users can also import `CalloutBlockConfig` and `CalloutBlockData` from `editorjs-callout`.
+
+### Saved JSON
+
+`await editor.save()` returns the full Editor.js document. This is the saved JSON for the Tip block above. Store the returned object and pass it as the `data` option when creating the editor again.
+
+```json
+{
+  "time": 1798354202045,
+  "blocks": [
+    {
+      "id": "toPjMS--jm",
+      "type": "calloutBlock",
+      "data": {
+        "id": "toPjMS--jm",
+        "code": "tip",
+        "title": "Before you publish",
+        "text": "Save a <b>backup</b> of your draft."
+      }
+    }
+  ],
+  "version": "2.31.7"
+}
+```
+
+- `data.code` is the stable variant key, independent of the displayed label. Use `note`, `tip`, `warning`, `example`, or `prohibition`. An empty or unknown code uses `note`.
+- `data.title` is an optional plain-text title. Omitting it or clearing the field restores the selected variant’s default title.
+- `data.text` is the formatted HTML body. The block sanitizes it when loading and saving, keeping supported formatting such as `<b>`.
 
 ### Light and dark themes
 
