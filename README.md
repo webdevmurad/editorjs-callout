@@ -20,6 +20,16 @@ npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorj
 
 The GitHub install builds the package from source. Use Node.js 20.19 or later on the 20.x line, 22.12 or later on the 22.x line, or Node.js 24 and later. The example below was tested with Editor.js 2.31.7.
 
+### Install a built release archive
+
+Download `editorjs-callout-X.Y.Z.tgz` from the **Assets** section of a [GitHub Release](https://github.com/webdevmurad/editorjs-callout/releases) that includes an npm archive. Use the downloaded filename in the install command.
+
+```sh
+npm install @editorjs/editorjs@2.31.7 ./editorjs-callout-X.Y.Z.tgz
+```
+
+The archive includes the built JavaScript, TypeScript declarations, and CSS. Import them as shown below.
+
 ## Use with Editor.js
 
 Add an editor holder to the page:
@@ -59,11 +69,42 @@ const editor = new EditorJS({
 })
 ```
 
-The tool key is `calloutBlock`. In saved JSON, `data.code` is one of `note`, `tip`, `warning`, `example`, or `prohibition`. An empty or unknown code uses `note`. The optional `data.title` overrides the default title. Clearing it restores the title for the selected variant. The block cleans `data.text` when loading and saving, and supports Editor.js read-only mode.
+The tool key is `calloutBlock`. The block supports Editor.js read-only mode.
 
 Press `Enter` or `Shift+Enter` in the callout body to start a new line. To add a separate block, use the Editor.js `+` menu.
 
 TypeScript users can also import `CalloutBlockConfig` and `CalloutBlockData` from `editorjs-callout`.
+
+### Saved JSON
+
+`await editor.save()` returns the full Editor.js document. This is the saved JSON for the Tip block above. Store the returned object and pass it as the `data` option when creating the editor again.
+
+```json
+{
+  "time": 1798354202045,
+  "blocks": [
+    {
+      "id": "toPjMS--jm",
+      "type": "calloutBlock",
+      "data": {
+        "id": "toPjMS--jm",
+        "code": "tip",
+        "title": "Before you publish",
+        "text": "Save a <b>backup</b> of your draft."
+      }
+    }
+  ],
+  "version": "2.31.7"
+}
+```
+
+- `data.code` is the stable variant key, independent of the displayed label. Use `note`, `tip`, `warning`, `example`, or `prohibition`. An empty or unknown code uses `note`.
+- `data.title` is an optional plain-text title. Omitting it or clearing the field restores the selected variant’s default title.
+- `data.text` is the formatted HTML body. The block sanitizes it when loading and saving, keeping supported formatting such as `<b>`.
+
+### Light and dark themes
+
+When building from the current source, Callout follows the editor container’s CSS `color-scheme`. Set `color-scheme: dark` on the container or an ancestor for a dark theme, or `color-scheme: light dark` to follow the system preference.
 
 ### Translate variant labels
 
@@ -101,3 +142,24 @@ For the browser integration test, install the Playwright Chromium headless shell
 npx playwright install --only-shell chromium
 npm run test:browser
 ```
+
+## Attach the npm package to a release
+
+For tags that include the **Release package** workflow, publishing a GitHub Release builds the tagged revision, checks the package version against the tag, installs the archive in a clean project, and attaches it to the release. Verify that the workflow passed and the `.tgz` appears under **Assets**.
+
+For an immutable release, push the tag and save the release as a draft. In GitHub Actions, run **Release package** with that tag before publishing the draft.
+
+## Sync `dev` after a release
+
+After publishing a release from `main`, bring its commits into `dev` through a pull request. Replace `vX.Y.Z` with the release tag.
+
+```sh
+git fetch origin
+git switch -c sync/release-vX.Y.Z origin/dev
+git merge --no-ff origin/main
+git push -u origin sync/release-vX.Y.Z
+```
+
+Keep newer development changes when resolving conflicts. Verify that `package.json` and `package-lock.json` match the released version and that the install command in each README points to its tag.
+
+Open a pull request into `dev` and wait for the package contents check, all four Node.js runs, and the Chromium tests. Use **Create a merge commit** to preserve the release history from `main`. Verify the same checks on the resulting `dev` commit in GitHub Actions.
