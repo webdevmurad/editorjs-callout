@@ -153,6 +153,51 @@ test('pastes multiline plain text at the caret and over a selection inside the c
     await expect(body).toHaveJSProperty('innerText', expectedText)
 })
 
+test('loads and pastes the same paragraph breaks across repeated saves and reloads', async ({ page, browserName }) => {
+    const html = [
+        '<p>First <strong style="color: red">line</strong></p>',
+        '<p>Second</p>',
+        '<p><br></p>',
+        '<p><em>Third</em> <a href="https://example.com/" title="extra">line</a></p>',
+        '<div>Fourth<br>Fifth</div>',
+    ].join('\n')
+    const expected = 'First line\nSecond\n\nThird line\nFourth\nFifth'
+    await page.goto('/e2e/fixtures/callout.html')
+    const body = page.getByRole('textbox', { name: 'Callout text', exact: true })
+    // Start with an empty block because clearing a populated one can leave a browser-generated <br>.
+    await page.evaluate(async () => {
+        await window.editor.isReady
+        await window.editor.blocks.render({ blocks: [{ type: 'calloutBlock', data: { text: '' } }] })
+    })
+    await body.focus()
+    await paste(body, browserName, { 'text/html': html, 'text/plain': expected })
+    await expect(body).toHaveJSProperty('innerText', expected)
+
+    await page.evaluate((text) => {
+        sessionStorage.setItem('saved-callout', JSON.stringify({ blocks: [{ type: 'calloutBlock', data: { text } }] }))
+    }, html)
+    for (let cycle = 0; cycle < 3; cycle++) {
+        await page.reload()
+        await page.evaluate(() => window.editor.isReady)
+        await expect(body).toHaveJSProperty('innerText', expected)
+        await expect(body.locator('strong')).toHaveText('line')
+        await expect(body.locator('em')).toHaveText('Third')
+        await expect(body.getByRole('link')).toHaveAttribute('href', 'https://example.com/')
+        await expect(body.locator('p, [style], [title]')).toHaveCount(0)
+
+        const saved = await page.evaluate(async () => {
+            const data = await window.editor.save()
+            sessionStorage.setItem('saved-callout', JSON.stringify(data))
+            return data
+        })
+        expect(saved.blocks).toHaveLength(1)
+        expect(saved.blocks[0].type).toBe('calloutBlock')
+    }
+
+    await page.evaluate(() => window.editor.readOnly.toggle(true))
+    await expect(page.locator('[id-code] [contenteditable="false"]')).toHaveJSProperty('innerText', expected)
+})
+
 for (const { name, html, text, bold, italic, link } of [
     {
         name: 'formatted paragraphs',
