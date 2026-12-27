@@ -213,7 +213,8 @@ export class CalloutBlock implements BlockTool {
             id: this.dataId,
             code: blockContent.getAttribute('id-code'),
             ...(title ? { title } : {}),
-            text: sanitizeText(content?.innerHTML ?? ''),
+            // Browsers can leave a placeholder <br> after the last character is deleted.
+            text: content?.textContent ? sanitizeText(content.innerHTML) : '',
         }
     }
 
