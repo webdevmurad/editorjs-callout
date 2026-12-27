@@ -20,6 +20,16 @@ export type CalloutBlockConfig = {
 
 type Section = (typeof BLOCKS_SECTION)[number]
 
+let nextDomId = 1
+
+function createDomId(): string {
+    let id: string
+    do {
+        id = `editorjs-callout-${nextDomId++}`
+    } while (document.getElementById(id))
+    return id
+}
+
 function singleLineTitle(title: string): string {
     return title.replace(/[\r\n]+/g, ' ')
 }
@@ -128,6 +138,7 @@ function sanitizeText(text: string): string {
 export class CalloutBlock implements BlockTool {
     private readonly readOnly: boolean
     private readonly i18n: API['i18n']
+    private readonly dataId: string
     private readonly initialTitle: string
     private readonly element: HTMLDivElement
 
@@ -167,11 +178,11 @@ export class CalloutBlock implements BlockTool {
 
         const section = this.getSelectedData(data?.code) ?? BLOCKS_SECTION[0]
         const legacyId = typeof data?.id === 'string' ? data.id.trim() : ''
-        const id = legacyId && legacyId !== 'null' ? legacyId : block.id
+        this.dataId = legacyId && legacyId !== 'null' ? legacyId : block.id
         const text = typeof data?.text === 'string' ? data.text : ''
         const placeholder = readOnly ? undefined : this.i18n.t(config?.placeholder ?? '')
 
-        this.element = this.createBlock(section, id, text, placeholder)
+        this.element = this.createBlock(section, text, placeholder)
     }
 
     render(): HTMLDivElement {
@@ -199,7 +210,7 @@ export class CalloutBlock implements BlockTool {
         const title = singleLineTitle(titleInput?.value ?? this.initialTitle).trim()
 
         return {
-            id: blockContent.getAttribute('id'),
+            id: this.dataId,
             code: blockContent.getAttribute('id-code'),
             ...(title ? { title } : {}),
             text: sanitizeText(content?.innerHTML ?? ''),
@@ -244,14 +255,13 @@ export class CalloutBlock implements BlockTool {
 
     private createBlock(
         section: Section,
-        id: string,
         text: string,
         placeholder?: string,
     ): HTMLDivElement {
         const wrapper = document.createElement('div')
         wrapper.classList.add(styles.ceColoredBlock, section.class)
         wrapper.setAttribute('id-code', section.code)
-        wrapper.id = id
+        wrapper.id = createDomId()
 
         const content = document.createElement('div')
         const header = document.createElement('div')

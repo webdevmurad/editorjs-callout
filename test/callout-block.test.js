@@ -52,6 +52,23 @@ test('saves the variant, legacy ID, and edited title and body', () => {
     })
 })
 
+test('keeps the legacy ID separate from each rendered Callout ID', () => {
+    const data = { id: 'legacy-id', text: 'Original text' }
+    const original = createBlock(data)
+    const preview = createBlock(data, { readOnly: true })
+    const block = original.render()
+    const other = preview.render()
+
+    const domId = block.id
+    assert.ok(domId)
+    assert.ok(other.id)
+    assert.notEqual(domId, other.id)
+    assert.equal(original.render().id, domId)
+    block.id = 'host-assigned-id'
+    assert.equal(original.save(block).id, 'legacy-id')
+    assert.equal(preview.save(other).id, 'legacy-id')
+})
+
 test('uses the editor ID and the note variant when stored values are invalid', () => {
     const tool = createBlock({ id: 'null', code: 'unknown', title: 'Original title' })
     const block = tool.render()
