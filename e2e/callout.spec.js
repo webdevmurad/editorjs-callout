@@ -34,6 +34,31 @@ test('exposes distinct localized accessible names for the title and body', async
     await expect(body).toHaveAttribute('aria-multiline', 'true')
 })
 
+for (const { scenario, selected, text } of [
+    { scenario: 'in the middle', selected: '', text: 'x\ny' },
+    { scenario: 'over a selection', selected: 'replace', text: 'x\n\ny' },
+]) {
+    test(`keeps the Callout title caret after multiline text inserted ${scenario}`, async ({ page, browserName }) => {
+        await page.goto('/e2e/fixtures/callout.html')
+        const title = page.getByRole('textbox', { name: 'Callout title', exact: true })
+        await title.fill(`Ti${selected}tle`)
+        await title.evaluate((input, end) => input.setSelectionRange(2, end), 2 + selected.length)
+
+        if (browserName === 'chromium') {
+            await paste(title, browserName, { 'text/plain': text })
+        } else {
+            // Synthetic paste events do not insert text into a native textarea.
+            await page.keyboard.insertText(text)
+        }
+        await page.keyboard.type('!')
+
+        await expect(title).toHaveValue('Tix y!tle')
+        const saved = await page.evaluate(() => window.editor.save())
+        expect(saved.blocks).toHaveLength(1)
+        expect(saved.blocks[0].data.title).toBe('Tix y!tle')
+    })
+}
+
 for (const { state, text, expected } of [
     { state: 'empty', text: '', expected: '123' },
     { state: 'populated', text: 'Existing text', expected: 'Existing text123' },
