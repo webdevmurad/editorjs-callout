@@ -65,6 +65,10 @@ In v0.2.0, press `Shift+Enter` in the callout body to start a new line. When bui
 
 TypeScript users can also import `CalloutBlockConfig` and `CalloutBlockData` from `editorjs-callout`.
 
+### Light and dark themes
+
+When building from the current source, Callout follows the editor container’s CSS `color-scheme`. Set `color-scheme: dark` on the container or an ancestor for a dark theme, or `color-scheme: light dark` to follow the system preference.
+
 ### Translate variant labels
 
 Pass the following object as the `i18n` option in your Editor.js configuration. In `i18n.messages.tools.calloutBlock`, keep the Russian keys and replace the values with your translations. Omitted entries use the original Russian labels.
