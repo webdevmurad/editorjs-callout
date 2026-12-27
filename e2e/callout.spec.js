@@ -24,6 +24,16 @@ async function paste(body, browserName, data) {
     }, data)
 }
 
+test('exposes distinct localized accessible names for the title and body', async ({ page }) => {
+    await page.goto('/e2e/fixtures/callout.html?lang=ru')
+    const title = page.getByRole('textbox', { name: 'Заголовок Callout', exact: true })
+    const body = page.getByRole('textbox', { name: 'Текст Callout', exact: true })
+
+    await expect(title).toHaveValue('Заголовок примера')
+    await expect(body).toHaveText('Текст примера')
+    await expect(body).toHaveAttribute('aria-multiline', 'true')
+})
+
 test('saves and reloads a callout edited in Editor.js', async ({ page }) => {
     await page.goto('/e2e/fixtures/callout.html')
     const body = page.getByRole('textbox', { name: 'Callout text', exact: true })

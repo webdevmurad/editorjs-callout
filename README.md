@@ -106,9 +106,9 @@ TypeScript users can also import `CalloutBlockConfig` and `CalloutBlockData` fro
 
 When building from the current source, Callout follows the editor container’s CSS `color-scheme`. Set `color-scheme: dark` on the container or an ancestor for a dark theme, or `color-scheme: light dark` to follow the system preference.
 
-### Translate variant labels
+### Translate variant labels and accessible field names
 
-Pass the following object as the `i18n` option in your Editor.js configuration. In `i18n.messages.tools.calloutBlock`, keep the Russian keys and replace the values with your translations. Omitted entries use the original Russian labels.
+Pass the following object as the `i18n` option in your Editor.js configuration. In `i18n.messages.tools.calloutBlock`, keep the Russian variant keys and replace the values with your translations. Variants without translations keep their original Russian labels.
 
 ```js
 const i18n = {
@@ -127,6 +127,8 @@ const i18n = {
 ```
 
 To see the translations, hover over a callout and open its six-dot settings menu. Choose a variant and clear the title field to see the translated default title. This default also appears in read-only mode. Custom titles are displayed as entered.
+
+The `Callout title` and `Callout text` keys in the same object set the names that screen readers announce for the editable title and body. For a Russian interface, add `'Callout title': 'Заголовок Callout'` and `'Callout text': 'Текст Callout'`. An omitted key keeps its default English name.
 
 ## Build from a local clone
 

@@ -13,15 +13,24 @@
             import 'editorjs-callout/style.css'
 
             const saved = sessionStorage.getItem('saved-callout')
+            const russian = new URLSearchParams(location.search).get('lang') === 'ru'
+            const messages = russian
+                ? { 'Callout title': 'Заголовок Callout', 'Callout text': 'Текст Callout' }
+                : { 'Совет': 'Tip' }
+            document.documentElement.lang = russian ? 'ru' : 'en'
 
             window.editor = new EditorJS({
                 holder: 'editorjs',
                 tools: { [CALLOUT_BLOCK_TYPE]: CalloutBlock },
-                i18n: { messages: { tools: { calloutBlock: { 'Совет': 'Tip' } } } },
+                i18n: { messages: { tools: { [CALLOUT_BLOCK_TYPE]: messages } } },
                 data: saved ? JSON.parse(saved) : {
                     blocks: [{
                         type: CALLOUT_BLOCK_TYPE,
-                        data: { code: 'note', title: 'Original title', text: 'Original text' },
+                        data: {
+                            code: 'note',
+                            title: russian ? 'Заголовок примера' : 'Original title',
+                            text: russian ? 'Текст примера' : 'Original text',
+                        },
                     }],
                 },
             })
