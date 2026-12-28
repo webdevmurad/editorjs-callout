@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Editor.js Callout README example</title>
+    </head>
+    <body>
+        <div id="editorjs"></div>
+        <script type="module">
+            import EditorJS from '@editorjs/editorjs'
+            import { CalloutBlock, CALLOUT_BLOCK_TYPE } from 'editorjs-callout'
+            import 'editorjs-callout/style.css'
+
+            const saved = sessionStorage.getItem('saved-callout')
+            window.editor = new EditorJS({
+                holder: 'editorjs',
+                tools: {
+                    [CALLOUT_BLOCK_TYPE]: {
+                        class: CalloutBlock,
+                        inlineToolbar: ['bold', 'italic', 'link'],
+                        config: { placeholder: 'Write a callout…' },
+                    },
+                },
+                data: saved ? JSON.parse(saved) : {
+                    blocks: [
+                        { type: 'paragraph', data: { text: 'Before' } },
+                        { type: CALLOUT_BLOCK_TYPE, data: { code: 'tip', title: 'Before you publish', text: '' } },
+                        { type: 'paragraph', data: { text: 'After' } },
+                    ],
+                },
+            })
+        </script>
+    </body>
+</html>
