@@ -48,7 +48,7 @@ try {
     const installed = JSON.parse(readFileSync(join(installedRoot, 'package.json'), 'utf8'))
     assert.equal(installed.name, manifest.name)
     assert.equal(installed.version, manifest.version, 'Installed package version differs from the release version.')
-    for (const path of ['index.html', 'playground']) {
+    for (const path of ['index.html', 'playground', 'dist-demo', 'vite.demo.config.js']) {
         assert(!existsSync(join(installedRoot, path)), `Unexpected demo files in the package: ${path}`)
     }
     const entries = {

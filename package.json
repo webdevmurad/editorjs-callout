@@ -20,6 +20,8 @@
   },
   "scripts": {
     "dev": "vite",
+    "build:demo": "vite build --config vite.demo.config.js",
+    "preview:demo": "vite preview --config vite.demo.config.js",
     "build": "vite build && tsc -p tsconfig.build.json",
     "pack:release": "npm run build && node scripts/pack-release.mjs",
     "verify:npm": "node scripts/pack-release.mjs --from-npm",
