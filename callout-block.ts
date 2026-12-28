@@ -16,6 +16,7 @@ export type CalloutBlockData = {
 
 export type CalloutBlockConfig = {
     placeholder?: string
+    defaultVariant?: Section['code']
 }
 
 type Section = (typeof BLOCKS_SECTION)[number]
@@ -176,7 +177,10 @@ export class CalloutBlock implements BlockTool {
         this.i18n = api.i18n
         this.initialTitle = typeof data?.title === 'string' ? singleLineTitle(data.title).trim() : ''
 
-        const section = this.getSelectedData(data?.code) ?? BLOCKS_SECTION[0]
+        // Editor.js passes an empty data object for a new block.
+        const isNew = Object.keys(data ?? {}).length === 0
+        const code = isNew ? config?.defaultVariant : data?.code
+        const section = this.getSelectedData(code) ?? BLOCKS_SECTION[0]
         const legacyId = typeof data?.id === 'string' ? data.id.trim() : ''
         this.dataId = legacyId && legacyId !== 'null' ? legacyId : block.id
         const text = typeof data?.text === 'string' ? data.text : ''
@@ -244,7 +248,7 @@ export class CalloutBlock implements BlockTool {
         syncTitleLayout(heading, titleInput)
     }
 
-    getSelectedData(code?: string | null) {
+    getSelectedData(code?: string | null): Section | undefined {
         return BLOCKS_SECTION.find((section) => section.code === code)
     }
 
