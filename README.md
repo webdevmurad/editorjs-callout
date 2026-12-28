@@ -200,6 +200,14 @@ To see the translations, hover over a callout and open its six-dot settings menu
 
 The `Callout title` and `Callout text` keys in the same object set the names that screen readers announce for the editable title and body. For a Russian interface, add `'Callout title': 'Заголовок Callout'` and `'Callout text': 'Текст Callout'`. An omitted key keeps its default English name.
 
+## Try the interactive demo
+
+From a local clone, run `npm ci` and then `npm run dev`. Open the local URL printed by Vite. Add `?lang=en` or `?lang=ru` to choose the initial language.
+
+Edit a title or select text to format it. Use the six-dot block menu to switch variants. Try Minimal and Card, light and dark themes, English and Russian, and read-only mode. Changing the interface language leaves your document text intact.
+
+Choose **Save JSON** to display the result of `editor.save()`. Edit a block, then choose **Load JSON** to replace the document with the displayed snapshot. The snapshot lives in memory until you refresh the page. Copy it with the button in the JSON panel.
+
 ## Build from a local clone
 
 Run `npm ci` to install the locked dependencies and build the package. To rebuild after changing the source, run `npm run build`. The JavaScript, TypeScript declarations, and stylesheet are written to `dist/`. Use `npm pack` to create a tarball you can install in another project.

@@ -99,6 +99,7 @@ for (const scheme of ['light', 'dark']) {
 
 test('keeps appearance out of saved blocks when changing variants and layouts', async ({ page }) => {
     await page.goto('/e2e/fixtures/callout.html?appearance=card&variants=warning,tip&defaultVariant=tip')
+    await page.evaluate(() => window.editor.isReady)
     const blocks = page.locator('#editorjs [id-code]')
     await expect(blocks.first()).toHaveCSS('border-radius', '15px')
     await page.evaluate(() => {
@@ -124,6 +125,7 @@ test('keeps appearance out of saved blocks when changing variants and layouts', 
     }
     for (const appearance of ['minimal', 'unknown', 'card']) {
         await page.goto(`/e2e/fixtures/callout.html?appearance=${appearance}`)
+        await page.evaluate(() => window.editor.isReady)
         await expect(blocks).toHaveCount(2)
         for (const block of await blocks.all()) {
             await expect(block).toHaveCSS('border-inline-start-width', appearance === 'card' ? '1px' : '3px')

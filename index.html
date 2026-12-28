@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Callout for Editor.js</title>
+        <link rel="stylesheet" href="./playground/style.css">
+    </head>
+    <body>
+        <header>
+            <div class="bar container">
+                <div class="brand">
+                    <svg viewBox="0 0 32 32" width="32" height="32" fill="none" aria-hidden="true">
+                        <rect width="32" height="32" rx="9" fill="#4355e8"/>
+                        <path d="M8 8h16v13H14l-6 4V8Z" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+                        <path d="M13 13h6m-6 4h4" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    Callout <span>Editor.js</span>
+                </div>
+                <div class="tools">
+                    <div class="switch" role="group" data-label="language">
+                        <button data-lang="en" lang="en">EN</button>
+                        <button data-lang="ru" lang="ru">RU</button>
+                    </div>
+                    <button id="theme" class="icon" aria-pressed="false" data-label="theme">
+                        <svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
+                    </button>
+                    <a href="https://github.com/webdevmurad/editorjs-callout" target="_blank" rel="noopener">GitHub
+                        <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg>
+                    </a>
+                </div>
+            </div>
+        </header>
+        <main class="container">
+            <div class="intro">
+                <div>
+                    <h1 data-text="heading"></h1>
+                    <p data-text="hint"></p>
+                </div>
+                <div class="actions">
+                    <button id="load">
+                        <svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>
+                        <span data-text="load"></span>
+                    </button>
+                    <button id="save">
+                        <svg viewBox="0 0 24 24"><path d="M4 3h12l5 5v13H3V3h1ZM8 3v6h8V3M8 21v-7h8v7"/></svg>
+                        <span data-text="save"></span>
+                    </button>
+                </div>
+            </div>
+            <div class="workspace">
+                <section class="paper">
+                    <div class="panel-bar">
+                        <h2 data-text="editor"></h2>
+                        <div class="switch" role="group" data-label="layout">
+                            <button data-layout="minimal">Minimal</button>
+                            <button data-layout="card">Card</button>
+                        </div>
+                        <button id="read" aria-pressed="false">
+                            <svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <span data-text="read"></span>
+                        </button>
+                    </div>
+                    <div id="editor"></div>
+                </section>
+                <section class="output">
+                    <div class="panel-bar">
+                        <h2><span aria-hidden="true">{ }</span> JSON</h2>
+                        <code>editor.save()</code>
+                        <button id="copy" data-label="copy" class="icon">
+                            <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v13h2"/></svg>
+                        </button>
+                    </div>
+                    <pre id="json" tabindex="0" aria-label="JSON"></pre>
+                    <output role="status"></output>
+                </section>
+            </div>
+        </main>
+        <script type="module" src="./playground/main.js"></script>
+    </body>
+</html>

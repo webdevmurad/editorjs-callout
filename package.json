@@ -19,6 +19,7 @@
     "./style.css": "./dist/style.css"
   },
   "scripts": {
+    "dev": "vite",
     "build": "vite build && tsc -p tsconfig.build.json",
     "pack:release": "npm run build && node scripts/pack-release.mjs",
     "prepare": "npm run build",
