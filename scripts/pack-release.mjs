@@ -62,9 +62,15 @@ assert(readFileSync(stylesheet, 'utf8').trim(), 'The exported stylesheet is empt
 import { CalloutBlock, type CalloutBlockConfig, type CalloutBlockData } from 'editorjs-callout'
 
 const tool: typeof CalloutBlock = CalloutBlock
-const config: CalloutBlockConfig = { placeholder: 'Write a callout', defaultVariant: 'warning' }
+const config: CalloutBlockConfig = {
+    placeholder: 'Write a callout',
+    defaultVariant: 'warning',
+    variants: ['warning', 'tip'] as const,
+}
 // @ts-expect-error Only the supported variant codes are valid defaults.
 const invalidConfig: CalloutBlockConfig = { defaultVariant: 'unknown' }
+// @ts-expect-error The settings menu accepts only built-in variant codes.
+const invalidMenu: CalloutBlockConfig = { variants: ['tip', 'unknown'] }
 const data: CalloutBlockData = { code: 'note', text: 'Installed from the archive' }
 `)
     const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc')

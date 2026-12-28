@@ -17,6 +17,7 @@ export type CalloutBlockData = {
 export type CalloutBlockConfig = {
     placeholder?: string
     defaultVariant?: Section['code']
+    variants?: readonly Section['code'][]
 }
 
 type Section = (typeof BLOCKS_SECTION)[number]
@@ -141,6 +142,7 @@ export class CalloutBlock implements BlockTool {
     private readonly i18n: API['i18n']
     private readonly dataId: string
     private readonly initialTitle: string
+    private readonly menuSections: readonly Section[]
     private readonly element: HTMLDivElement
 
     static get toolbox() {
@@ -177,10 +179,18 @@ export class CalloutBlock implements BlockTool {
         this.i18n = api.i18n
         this.initialTitle = typeof data?.title === 'string' ? singleLineTitle(data.title).trim() : ''
 
-        // Editor.js passes an empty data object for a new block.
+        const variants = Array.isArray(config?.variants)
+            ? [...new Set(config.variants)]
+                .map((code) => this.getSelectedData(code))
+                .filter((section) => section !== undefined)
+            : []
+        this.menuSections = variants.length ? variants : BLOCKS_SECTION
+
+        // Only new blocks (empty data in Editor.js) are limited to the menu choices.
         const isNew = Object.keys(data ?? {}).length === 0
-        const code = isNew ? config?.defaultVariant : data?.code
-        const section = this.getSelectedData(code) ?? BLOCKS_SECTION[0]
+        const section = isNew
+            ? this.menuSections.find((item) => item.code === config?.defaultVariant) ?? this.menuSections[0]
+            : this.getSelectedData(data?.code) ?? BLOCKS_SECTION[0]
         const legacyId = typeof data?.id === 'string' ? data.id.trim() : ''
         this.dataId = legacyId && legacyId !== 'null' ? legacyId : block.id
         const text = typeof data?.text === 'string' ? data.text : ''
@@ -198,7 +208,7 @@ export class CalloutBlock implements BlockTool {
             return []
         }
 
-        return BLOCKS_SECTION.map((section) => ({
+        return this.menuSections.map((section) => ({
             name: `colored-info-${section.code}`,
             title: this.i18n.t(section.headerText),
             icon: section.icon,

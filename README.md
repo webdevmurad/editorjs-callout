@@ -83,9 +83,24 @@ When building from the current source, set `defaultVariant` in the tool's `confi
 config: { placeholder: 'Write a callout…', defaultVariant: 'warning' },
 ```
 
-Choose `note`, `tip`, `warning`, `example`, or `prohibition`. A missing or invalid option defaults to `note`.
+Choose `note`, `tip`, `warning`, `example`, or `prohibition`. With the full menu, a missing or invalid option defaults to `note`.
 
 Editor.js passes `data: {}` for a new block. A completely empty object in a document is treated the same way. If the block has any saved fields, Callout uses its `data.code` and falls back to `note` when that code is missing or unknown.
+
+### Choose the variants in the settings menu
+
+When building from the current source, use `config.variants` to choose which variants appear in the block settings and in what order.
+
+```js
+config: {
+    variants: ['warning', 'tip'],
+    defaultVariant: 'tip',
+},
+```
+
+- The menu in this example offers Warning and Tip. New blocks start as Tip. If `defaultVariant` is missing, invalid, or outside the menu, new blocks use the first available choice (Warning here).
+- The menu ignores unknown codes and keeps only the first occurrence of each code. Omitting `variants`, passing a non-array, or providing no valid choices restores all five variants in their original order.
+- A saved variant outside the menu keeps its appearance and code in editing and read-only modes. Saving preserves it until the user selects another variant.
 
 ### Saved JSON
 
