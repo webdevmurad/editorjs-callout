@@ -213,7 +213,8 @@ export class CalloutBlock implements BlockTool {
             id: this.dataId,
             code: blockContent.getAttribute('id-code'),
             ...(title ? { title } : {}),
-            text: sanitizeText(content?.innerHTML ?? ''),
+            // Browsers can leave a placeholder <br> after the last character is deleted.
+            text: content?.textContent ? sanitizeText(content.innerHTML) : '',
         }
     }
 
@@ -349,7 +350,9 @@ export class CalloutBlock implements BlockTool {
         input.addEventListener('input', () => {
             const title = singleLineTitle(input.value)
             if (title !== input.value) {
+                const caret = singleLineTitle(input.value.slice(0, input.selectionStart)).length
                 input.value = title
+                input.setSelectionRange(caret, caret)
             }
             syncTitleLayout(heading, input)
         })
