@@ -1,5 +1,7 @@
 .ceColoredBlock,
 .note {
+    --accent: var(--editorjs-callout-note-accent, var(--default-accent));
+    --surface: var(--editorjs-callout-note-surface, var(--default-surface));
     --accent-light: #2563eb;
     --accent-dark: #93c5fd;
     --surface-light: #eff6ff;
@@ -7,28 +9,30 @@
 }
 
 .ceColoredBlock {
-    --accent: var(--accent-light);
-    --surface: var(--surface-light);
+    --default-accent: var(--accent-light);
+    --default-surface: var(--surface-light);
     --text: #172033;
     --placeholder: #52647c;
     border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
     border-inline-start: 4px solid var(--accent);
-    border-radius: 10px;
+    border-radius: var(--editorjs-callout-border-radius, 10px);
     background: var(--surface);
     color: var(--text);
-    padding: 14px 16px;
+    padding: var(--editorjs-callout-padding, 14px 16px);
 }
 
 @supports (color: light-dark(black, white)) {
     .ceColoredBlock {
-        --accent: light-dark(var(--accent-light), var(--accent-dark));
-        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --default-accent: light-dark(var(--accent-light), var(--accent-dark));
+        --default-surface: light-dark(var(--surface-light), var(--surface-dark));
         --text: light-dark(#172033, #e5e7eb);
         --placeholder: light-dark(#52647c, #cbd5e1);
     }
 }
 
 .tip {
+    --accent: var(--editorjs-callout-tip-accent, var(--default-accent));
+    --surface: var(--editorjs-callout-tip-surface, var(--default-surface));
     --accent-light: #15803d;
     --accent-dark: #86efac;
     --surface-light: #f0fdf4;
@@ -36,6 +40,8 @@
 }
 
 .warning {
+    --accent: var(--editorjs-callout-warning-accent, var(--default-accent));
+    --surface: var(--editorjs-callout-warning-surface, var(--default-surface));
     --accent-light: #b45309;
     --accent-dark: #fcd34d;
     --surface-light: #fffbeb;
@@ -43,6 +49,8 @@
 }
 
 .example {
+    --accent: var(--editorjs-callout-example-accent, var(--default-accent));
+    --surface: var(--editorjs-callout-example-surface, var(--default-surface));
     --accent-light: #7c3aed;
     --accent-dark: #c4b5fd;
     --surface-light: #f5f3ff;
@@ -50,6 +58,8 @@
 }
 
 .prohibition {
+    --accent: var(--editorjs-callout-prohibition-accent, var(--default-accent));
+    --surface: var(--editorjs-callout-prohibition-surface, var(--default-surface));
     --accent-light: #b91c1c;
     --accent-dark: #fca5a5;
     --surface-light: #fef2f2;

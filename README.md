@@ -147,6 +147,23 @@ Editor.js 2.31.7 uses top-level sanitizer rules for conversions. Callout mirrors
 
 When building from the current source, Callout follows the editor container’s CSS `color-scheme`. Set `color-scheme: dark` on the container or an ancestor for a dark theme, or `color-scheme: light dark` to follow the system preference.
 
+### Customize Callout styles
+
+When building from the current source, set CSS custom properties on the editor container. They apply in editing and read-only modes. Other editors keep their own styles.
+
+```css
+#editorjs {
+    --editorjs-callout-padding: 12px 20px;
+    --editorjs-callout-border-radius: 6px;
+    --editorjs-callout-tip-accent: light-dark(#0f766e, #5eead4);
+    --editorjs-callout-tip-surface: light-dark(#f0fdfa, #042f2e);
+}
+```
+
+Padding and border radius apply to all variants and default to `14px 16px` and `10px`. For each variant, replace `tip` in the two color properties with `note`, `tip`, `warning`, `example` or `prohibition`. The accent colors the title, icon, links, border and focus outline. The surface sets the background.
+
+Use a single color for both themes or `light-dark(light, dark)` to follow `color-scheme`. Omit a property to keep its default. Check text and link contrast in both themes.
+
 ### Translate variant labels and accessible field names
 
 Pass the following object as the `i18n` option in your Editor.js configuration. In `i18n.messages.tools.calloutBlock`, keep the Russian variant keys and replace the values with your translations. Variants without translations keep their original Russian labels.

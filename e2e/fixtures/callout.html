@@ -44,6 +44,16 @@
                     }],
                 },
             })
+
+            if (params.has('secondEditor')) {
+                const holder = document.createElement('div')
+                holder.id = 'second-editor'
+                document.body.append(holder)
+                window.secondEditor = new EditorJS({
+                    holder,
+                    tools: { [CALLOUT_BLOCK_TYPE]: callout },
+                })
+            }
         </script>
     </body>
 </html>
