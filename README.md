@@ -2,13 +2,19 @@
 
 **English** · [Русский](README.ru.md)
 
-Add notes, tips, warnings, examples, and prohibitions to Editor.js. Each block has a selectable variant, an editable plain-text title, and a body that supports basic formatting and links.
+[![npm version](https://img.shields.io/npm/v/editorjs-callout)](https://www.npmjs.com/package/editorjs-callout)
+[![Tests on main](https://github.com/webdevmurad/editorjs-callout/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/webdevmurad/editorjs-callout/actions/workflows/test.yml?query=branch%3Amain)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/webdevmurad/editorjs-callout/blob/main/LICENSE)
+
+Add notes, tips, warnings, examples, and prohibitions to Editor.js. Choose Minimal or Card, edit the title, format the text, and add links.
+
+**[Try the live demo →](https://webdevmurad.github.io/editorjs-callout/?lang=en)** · [Install](#install) · [Usage](#use-with-editorjs)
+
+![A Note becomes an Example. The author edits the title and text, then previews Card and Minimal in read-only mode.](assets/callout-block-demo.gif)
 
 > **Project history**
 >
 > Originally written in 2022 for [Kalimat](https://kalimat.io/). The plugin was later refined with the help of OpenAI Codex.
-
-![Callout Block demo showing variant selection, title editing, JSON export and reload, and read-only mode](assets/callout-block-demo.gif)
 
 ## Install
 

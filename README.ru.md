@@ -2,13 +2,19 @@
 
 [English](README.md) · **Русский**
 
-Добавляйте в Editor.js заметки, советы, предупреждения, примеры и запреты. В каждом блоке можно выбрать вариант, отредактировать текстовый заголовок и добавить основной текст с базовым форматированием и ссылками.
+[![Версия в npm](https://img.shields.io/npm/v/editorjs-callout)](https://www.npmjs.com/package/editorjs-callout)
+[![Тесты в ветке main](https://github.com/webdevmurad/editorjs-callout/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/webdevmurad/editorjs-callout/actions/workflows/test.yml?query=branch%3Amain)
+[![Лицензия MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/webdevmurad/editorjs-callout/blob/main/LICENSE)
+
+Добавляйте в Editor.js заметки, советы, предупреждения, примеры и запреты. Выбирайте оформление Minimal или Card, меняйте заголовок, форматируйте текст и добавляйте ссылки.
+
+**[Открыть демо →](https://webdevmurad.github.io/editorjs-callout/?lang=ru)** · [Установка](#установка) · [Использование](#использование-с-editorjs)
+
+![В редакторе меняют вариант блока с «Заметки» на «Пример», редактируют заголовок и текст, затем сравнивают Card и Minimal в режиме чтения.](assets/callout-block-demo.gif)
 
 > **История проекта**
 >
 > Плагин написали в 2022 году для [Kalimat](https://kalimat.io/). Позже его доработали с помощью OpenAI Codex.
-
-![Демонстрация Callout с выбором оформления, редактированием заголовка, сохранением и загрузкой JSON и режимом чтения](assets/callout-block-demo.gif)
 
 ## Установка
 
