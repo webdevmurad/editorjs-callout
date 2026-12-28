@@ -218,6 +218,21 @@ Edit a title or select text to format it. Use the six-dot block menu to switch v
 
 Choose **Save JSON** to display the result of `editor.save()`. Edit a block, then choose **Load JSON** to replace the document with the displayed snapshot. The snapshot lives in memory until you refresh the page. Copy it with the button in the JSON panel.
 
+### Build and deploy the demo
+
+The GitHub Pages project URL is [webdevmurad.github.io/editorjs-callout/](https://webdevmurad.github.io/editorjs-callout/). It becomes available after the first deployment. Editing, saving and reloading the document happen entirely in the browser.
+
+After `npm ci`, run the following commands to preview the static site at [localhost](http://127.0.0.1:5187/editorjs-callout/).
+
+```sh
+npm run build:demo
+npm run preview:demo
+```
+
+Vite builds the site in `dist-demo/` with the base path `/editorjs-callout/`. The library build stays in `dist/`. The npm package excludes the demo.
+
+For the first deployment, select **GitHub Actions** under **Settings → Pages → Build and deployment → Source**. Allow deployments from `main` in the `github-pages` environment. On pushes to `main`, [Deploy Callout demo](.github/workflows/pages.yml) uploads only `dist-demo/` and checks the deployed URL in Chromium at desktop and mobile widths. Local browser tests exercise the same scenarios against the preview server.
+
 ## Build from a local clone
 
 Run `npm ci` to install the locked dependencies and build the package. To rebuild after changing the source, run `npm run build`. The JavaScript, TypeScript declarations, and stylesheet are written to `dist/`. Use `npm pack` to create a tarball you can install in another project.
