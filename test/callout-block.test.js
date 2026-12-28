@@ -24,15 +24,64 @@ after(() => {
     delete globalThis.document
 })
 
-function createBlock(data = {}, { readOnly = false, translations = {} } = {}) {
+function createBlock(data = {}, { readOnly = false, translations = {}, defaultVariant, variants, tools } = {}) {
     return new CalloutBlock({
         data,
-        config: { placeholder: 'Write a callout…' },
-        api: { i18n: { t: (message) => translations[message] ?? message } },
+        config: { placeholder: 'Write a callout…', defaultVariant, variants },
+        api: { tools, i18n: { t: (message) => translations[message] ?? message } },
         block: { id: 'editor-block-id' },
         readOnly,
     })
 }
+
+test('imports sanitized paragraph HTML using the configured choice for a new Callout', () => {
+    const convert = CalloutBlock.conversionConfig
+    const text = '<b class="bold">Save</b> <i>this</i><br><a href="/guide" title="Guide">link</a>' +
+        '<img src="/extra.png"><a href="javascript:void(0)">unsafe</a>'
+    const clean = '<b>Save</b> <i>this</i><br><a href="/guide">link</a><a>unsafe</a>'
+
+    assert.deepEqual(convert.import(text), { code: 'note', text: clean })
+    assert.deepEqual(convert.import(text, { variants: ['tip', 'warning'], defaultVariant: 'example' }), {
+        code: 'tip',
+        text: clean,
+    })
+    assert.deepEqual(convert.import('', { defaultVariant: 'warning' }), { code: 'warning', text: '' })
+})
+
+test('exports a sanitized paragraph with a plain-text custom title and no automatic label', () => {
+    const convert = CalloutBlock.conversionConfig
+    const text = '<strong class="accent">Bold</strong><div><em>Italic</em> <a href="/guide">link</a></div>' +
+        '<div><a href="javascript:void(0)">unsafe</a><img src="/extra.png"></div>'
+    const clean = '<b>Bold</b><br><i>Italic</i> <a href="/guide">link</a><br><a>unsafe</a>'
+
+    assert.equal(convert.export({ code: 'tip', text }), clean)
+    assert.equal(convert.export({ title: '   ', text }), clean)
+    assert.equal(convert.export({ title: '  <i>A</i> & B  ', text }), '&lt;i&gt;A&lt;/i&gt; &amp; B<br>' + clean)
+    assert.equal(convert.export({ title: 'Title only', text: '' }), 'Title only')
+    assert.equal(convert.export({ code: 'warning' }), '')
+})
+
+test('respects disabled paragraph formatting and leaves other tools unchanged', () => {
+    const text = { br: true, b: {}, a: { href: true } }
+    const rules = { text, b: false }
+    const other = { text }
+    const tools = {
+        getBlockTools: () => [
+            { name: 'paragraph', isInternal: false, sanitizeConfig: other, conversionConfig: { import: 'text' } },
+            { name: 'paragraph', isInternal: true, sanitizeConfig: rules, conversionConfig: { import: 'text' } },
+        ],
+    }
+    createBlock({}, { tools })
+    assert.deepEqual(other, { text })
+    assert.equal(rules.b, false)
+    assert.equal('i' in rules, false)
+    assert.deepEqual(rules.br, {})
+    const link = window.document.createElement('a')
+    link.setAttribute('href', '/guide')
+    assert.deepEqual(rules.a(link), { href: true })
+    link.setAttribute('href', 'javascript:void(0)')
+    assert.equal(rules.a(link), false)
+})
 
 test('saves the variant, legacy ID, and edited title and body', () => {
     const tool = createBlock({ id: ' legacy-id ', code: 'tip', title: 'Original title' })
@@ -67,6 +116,90 @@ test('keeps the legacy ID separate from each rendered Callout ID', () => {
     block.id = 'host-assigned-id'
     assert.equal(original.save(block).id, 'legacy-id')
     assert.equal(preview.save(other).id, 'legacy-id')
+})
+
+test('uses the configured default for new Callouts and saves the selected variant', () => {
+    for (const defaultVariant of ['note', 'tip', 'warning', 'example', 'prohibition']) {
+        const tool = createBlock({}, { defaultVariant })
+        const block = tool.render()
+        const active = tool.renderSettings().find((setting) => setting.isActive())
+
+        assert.equal(active.name, `colored-info-${defaultVariant}`)
+        assert.equal(block.querySelector('textarea').placeholder, active.title)
+        assert.equal(tool.save(block).code, defaultVariant)
+    }
+})
+
+test('falls back to note for a missing or invalid default variant', () => {
+    for (const defaultVariant of [undefined, null, '', 'unknown', 42]) {
+        const tool = createBlock({}, { defaultVariant })
+        assert.equal(tool.save(tool.render()).code, 'note')
+    }
+})
+
+test('offers unique built-in variants in the configured order and selects an available default', () => {
+    const variants = ['warning', 'unknown', 'tip', 'warning', null]
+    for (const [defaultVariant, expected] of [
+        ['tip', 'tip'],
+        ['example', 'warning'],
+        ['unknown', 'warning'],
+        [undefined, 'warning'],
+    ]) {
+        const tool = createBlock({}, { variants, defaultVariant })
+        const block = tool.render()
+        const settings = tool.renderSettings()
+
+        assert.deepEqual(settings.map((item) => item.name), ['colored-info-warning', 'colored-info-tip'])
+        assert.equal(settings.find((item) => item.isActive()).name, `colored-info-${expected}`)
+        assert.equal(tool.save(block).code, expected)
+    }
+})
+
+test('restores all choices for empty or invalid variant lists', () => {
+    for (const variants of [undefined, null, [], ['unknown', 42], 'tip']) {
+        const tool = createBlock({}, { variants, defaultVariant: 'example' })
+        assert.equal(tool.renderSettings().length, 5)
+        assert.equal(tool.save(tool.render()).code, 'example')
+    }
+})
+
+test('keeps a saved variant outside the menu until the user picks a replacement', () => {
+    const data = { id: 'existing', code: 'prohibition', title: 'Keep', text: '<b>Body</b>' }
+    const options = { variants: ['tip'], translations: { 'Совет': 'Tip' } }
+    const tool = createBlock(data, options)
+    const block = tool.render()
+    const settings = tool.renderSettings()
+
+    assert.deepEqual(settings.map((item) => item.title), ['Tip'])
+    assert.equal(settings[0].isActive(), false)
+    assert.deepEqual(tool.save(block), data)
+    const preview = createBlock(tool.save(block), { ...options, readOnly: true })
+    assert.deepEqual(preview.renderSettings(), [])
+    assert.deepEqual(preview.save(preview.render()), data)
+
+    settings[0].onActivate()
+    assert.equal(settings[0].isActive(), true)
+    assert.equal(block.querySelector('textarea').placeholder, 'Tip')
+    assert.deepEqual(tool.save(block), { ...data, code: 'tip' })
+})
+
+test('keeps saved codes and the legacy note fallback regardless of the configured default', () => {
+    for (const defaultVariant of ['warning', 'unknown']) {
+        for (const [data, expected] of [
+            [{ code: 'tip' }, 'tip'],
+            [{ code: 'unknown' }, 'note'],
+            [{ code: null }, 'note'],
+            [{ code: '' }, 'note'],
+            [{ text: '' }, 'note'],
+            [{ title: 'Legacy title' }, 'note'],
+            [{ id: 'legacy-id' }, 'note'],
+        ]) {
+            for (const readOnly of [false, true]) {
+                const tool = createBlock(data, { defaultVariant, readOnly, variants: ['warning'] })
+                assert.equal(tool.save(tool.render()).code, expected)
+            }
+        }
+    }
 })
 
 test('uses the editor ID and the note variant when stored values are invalid', () => {

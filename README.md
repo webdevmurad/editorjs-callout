@@ -75,6 +75,44 @@ Press `Enter` or `Shift+Enter` in the callout body to start a new line. To add a
 
 TypeScript users can also import `CalloutBlockConfig` and `CalloutBlockData` from `editorjs-callout`.
 
+### Default variant for new Callouts
+
+When building from the current source, set `defaultVariant` in the tool's `config` to choose how new Callouts start.
+
+```js
+config: { placeholder: 'Write a callout…', defaultVariant: 'warning' },
+```
+
+Choose `note`, `tip`, `warning`, `example`, or `prohibition`. With the full menu, a missing or invalid option defaults to `note`.
+
+Editor.js passes `data: {}` for a new block. A completely empty object in a document is treated the same way. If the block has any saved fields, Callout uses its `data.code` and falls back to `note` when that code is missing or unknown.
+
+### Choose the variants in the settings menu
+
+When building from the current source, use `config.variants` to choose which variants appear in the block settings and in what order.
+
+```js
+config: {
+    variants: ['warning', 'tip'],
+    defaultVariant: 'tip',
+},
+```
+
+- The menu in this example offers Warning and Tip. New blocks start as Tip. If `defaultVariant` is missing, invalid, or outside the menu, new blocks use the first available choice (Warning here).
+- The menu ignores unknown codes and keeps only the first occurrence of each code. Omitting `variants`, passing a non-array, or providing no valid choices restores all five variants in their original order.
+- A saved variant outside the menu keeps its appearance and code in editing and read-only modes. Saving preserves it until the user selects another variant.
+
+### Convert between paragraphs and Callouts
+
+When building from the current source, open the six-dot block menu and choose **Convert to**.
+
+- In a paragraph, choose **Callout Block**. The entire paragraph becomes the body of a new Callout. The tool uses `defaultVariant` and `variants` just as it does for a new block. The title field starts empty.
+- In a Callout, choose **Text**. A custom title becomes the first line of the paragraph as plain text. The body follows on the next line. Automatic variant labels are omitted. Converting back keeps that first line in the body and does not restore the title or variant.
+
+Callout sanitizes HTML in both directions. With the standard Editor.js paragraph, bold, italic, links and line breaks survive conversion. On export, `<strong>` and `<em>` become `<b>` and `<i>`.
+
+Editor.js 2.31.7 uses top-level sanitizer rules for conversions. Callout mirrors the built-in paragraph's enabled formatting rules there for the current editor instance. This also applies to conversions from other tools into that paragraph.
+
 ### Saved JSON
 
 `await editor.save()` returns the full Editor.js document. This is the saved JSON for the Tip block above. Store the returned object and pass it as the `data` option when creating the editor again.

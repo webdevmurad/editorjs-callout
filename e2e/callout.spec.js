@@ -24,6 +24,87 @@ async function paste(body, browserName, data) {
     }, data)
 }
 
+for (const [defaultVariant, expected] of [['warning', 'warning'], ['unknown', 'note']]) {
+    test(`applies defaultVariant=${defaultVariant} only to new Callouts`, async ({ page }) => {
+        await page.goto(`/e2e/fixtures/callout.html?defaultVariant=${defaultVariant}`)
+        await page.evaluate(async () => {
+            await window.editor.isReady
+            await window.editor.blocks.render({
+                blocks: [
+                    { type: 'calloutBlock', data: { code: 'tip', text: 'Saved' } },
+                    { type: 'calloutBlock', data: { text: 'Missing code' } },
+                    { type: 'calloutBlock', data: { code: 'unknown', text: 'Unknown code' } },
+                ],
+            })
+            window.editor.blocks.insert('calloutBlock', {}, undefined, 3)
+        })
+
+        const callouts = page.locator('#editorjs [id-code]')
+        await expect(callouts).toHaveCount(4)
+        await expect(callouts.last()).toHaveAttribute('id-code', expected)
+        await callouts.last().getByRole('textbox', { name: 'Callout text' }).fill('New')
+
+        const saved = await page.evaluate(async () => {
+            const data = await window.editor.save()
+            sessionStorage.setItem('saved-callout', JSON.stringify(data))
+            return data.blocks
+        })
+        expect(saved.map((block) => block.data.code)).toEqual(['tip', 'note', 'note', expected])
+
+        await page.goto('/e2e/fixtures/callout.html?defaultVariant=example')
+        await page.evaluate(() => window.editor.isReady)
+        expect(await page.evaluate(async () => (await window.editor.save()).blocks)).toEqual(saved)
+    })
+}
+
+test('limits the settings menu without changing saved Callouts outside the list', async ({ page }) => {
+    await page.goto('/e2e/fixtures/callout.html?variants=warning,tip&defaultVariant=example')
+    const callouts = page.locator('#editorjs [id-code]')
+    const original = callouts.first()
+    const body = original.getByRole('textbox', { name: 'Callout text' })
+    await expect(original).toHaveAttribute('id-code', 'note')
+    await body.fill('Edited text')
+    await body.click()
+    await page.locator('.ce-toolbar__settings-btn').click()
+    const choices = page.locator('[data-item-name^="colored-info-"]')
+    await expect(choices).toHaveText(['Важно', 'Tip'])
+    await page.keyboard.press('Escape')
+
+    await page.evaluate(() => {
+        window.editor.blocks.insert('calloutBlock', {}, undefined, 1)
+    })
+    await expect(callouts).toHaveCount(2)
+    await expect(callouts.last()).toHaveAttribute('id-code', 'warning')
+    await callouts.last().getByRole('textbox', { name: 'Callout text' }).fill('New block')
+    const saved = await page.evaluate(async () => {
+        const data = await window.editor.save()
+        sessionStorage.setItem('saved-callout', JSON.stringify(data))
+        return data.blocks
+    })
+    expect(saved).toMatchObject([
+        { data: { code: 'note', title: 'Original title', text: 'Edited text' } },
+        { data: { code: 'warning', text: 'New block' } },
+    ])
+
+    await page.goto('/e2e/fixtures/callout.html?variants=tip')
+    await page.evaluate(async () => {
+        await window.editor.isReady
+        await window.editor.readOnly.toggle(true)
+    })
+    await expect(original).toHaveAttribute('id-code', 'note')
+    await expect(callouts.last()).toHaveAttribute('id-code', 'warning')
+    await expect(callouts.last().locator('h3')).toHaveText('Важно')
+    await page.evaluate(() => window.editor.readOnly.toggle(false))
+    expect(await page.evaluate(async () => (await window.editor.save()).blocks)).toEqual(saved)
+
+    await body.click()
+    await page.locator('.ce-toolbar__settings-btn').click()
+    await expect(choices).toHaveText(['Tip'])
+    await choices.click()
+    await expect(original).toHaveAttribute('id-code', 'tip')
+    await expect(body).toHaveText('Edited text')
+})
+
 test('exposes distinct localized accessible names for the title and body', async ({ page }) => {
     await page.goto('/e2e/fixtures/callout.html?lang=ru')
     const title = page.getByRole('textbox', { name: 'Заголовок Callout', exact: true })

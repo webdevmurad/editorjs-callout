@@ -32,4 +32,4 @@ export const BLOCKS_SECTION = [
         class: styles.prohibition,
         icon: sectionIcons.prohibition,
     },
-]
+] as const
