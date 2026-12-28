@@ -23,25 +23,25 @@ Add notes, tips, warnings, examples, and prohibitions to Editor.js. Choose Minim
 Use this command once the first npm release (1.0.0) is published. For earlier releases, use the GitHub tag or archive below.
 
 ```sh
-npm install @editorjs/editorjs@2.31.7 editorjs-callout
+npm install @editorjs/editorjs@2.31.7 editorjs-callout@1.0.0
 ```
 
 ### Install from a GitHub tag
 
-Install [v0.7.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.7.0) from GitHub into an app that bundles ES modules and CSS. Editor.js is a peer dependency. The plugin installs DOMPurify as a runtime dependency.
+Install [v1.0.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v1.0.0) from GitHub into an app that bundles ES modules and CSS. Editor.js is a peer dependency. The plugin installs DOMPurify as a runtime dependency.
 
 ```sh
-npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v0.7.0
+npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v1.0.0
 ```
 
 The GitHub install builds the package from source. Use Node.js 20.19 or later on the 20.x line, 22.12 or later on the 22.x line, or Node.js 24 and later. The example below was tested with Editor.js 2.31.7.
 
 ### Install a built release archive
 
-Download the npm archive from the **Assets** section of the release into your project directory and run the command below there. [editorjs-callout-0.7.0.tgz](https://github.com/webdevmurad/editorjs-callout/releases/download/v0.7.0/editorjs-callout-0.7.0.tgz)
+Download the npm archive from the **Assets** section of the release into your project directory and run the command below there. [editorjs-callout-1.0.0.tgz](https://github.com/webdevmurad/editorjs-callout/releases/download/v1.0.0/editorjs-callout-1.0.0.tgz)
 
 ```sh
-npm install @editorjs/editorjs@2.31.7 ./editorjs-callout-0.7.0.tgz
+npm install @editorjs/editorjs@2.31.7 ./editorjs-callout-1.0.0.tgz
 ```
 
 The archive includes the built JavaScript, TypeScript declarations, and CSS. Import them as shown below.
