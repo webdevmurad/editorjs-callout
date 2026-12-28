@@ -16,6 +16,7 @@ export type CalloutBlockData = {
 
 export type CalloutBlockConfig = {
     placeholder?: string
+    appearance?: 'minimal' | 'card'
     defaultVariant?: Section['code']
     variants?: readonly Section['code'][]
 }
@@ -265,6 +266,9 @@ export class CalloutBlock implements BlockTool {
         const placeholder = readOnly ? undefined : this.i18n.t(config?.placeholder ?? '')
 
         this.element = this.createBlock(section, text, placeholder)
+        if (config?.appearance === 'card') {
+            this.element.classList.add(styles.card)
+        }
     }
 
     render(): HTMLDivElement {

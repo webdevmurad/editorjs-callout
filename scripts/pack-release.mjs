@@ -64,9 +64,12 @@ import { CalloutBlock, type CalloutBlockConfig, type CalloutBlockData } from 'ed
 const tool: typeof CalloutBlock = CalloutBlock
 const config: CalloutBlockConfig = {
     placeholder: 'Write a callout',
+    appearance: 'card',
     defaultVariant: 'warning',
     variants: ['warning', 'tip'] as const,
 }
+// @ts-expect-error Only the built-in layouts are supported.
+const invalidAppearance: CalloutBlockConfig = { appearance: 'unknown' }
 // @ts-expect-error Only the supported variant codes are valid defaults.
 const invalidConfig: CalloutBlockConfig = { defaultVariant: 'unknown' }
 // @ts-expect-error The settings menu accepts only built-in variant codes.

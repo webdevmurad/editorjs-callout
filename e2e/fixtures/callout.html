@@ -15,10 +15,11 @@
             const saved = sessionStorage.getItem('saved-callout')
             const params = new URLSearchParams(location.search)
             const russian = params.get('lang') === 'ru'
-            const callout = params.has('defaultVariant') || params.has('variants')
+            const callout = params.has('defaultVariant') || params.has('variants') || params.has('appearance')
                 ? {
                     class: CalloutBlock,
                     config: {
+                        appearance: params.get('appearance') ?? undefined,
                         defaultVariant: params.get('defaultVariant') ?? undefined,
                         variants: params.get('variants')?.split(','),
                     },
@@ -51,7 +52,12 @@
                 document.body.append(holder)
                 window.secondEditor = new EditorJS({
                     holder,
-                    tools: { [CALLOUT_BLOCK_TYPE]: callout },
+                    tools: {
+                        [CALLOUT_BLOCK_TYPE]: {
+                            class: CalloutBlock,
+                            config: { appearance: params.get('secondEditor') },
+                        },
+                    },
                 })
             }
         </script>
