@@ -24,10 +24,10 @@ after(() => {
     delete globalThis.document
 })
 
-function createBlock(data = {}, { readOnly = false, translations = {}, defaultVariant } = {}) {
+function createBlock(data = {}, { readOnly = false, translations = {}, defaultVariant, variants } = {}) {
     return new CalloutBlock({
         data,
-        config: { placeholder: 'Write a callout…', defaultVariant },
+        config: { placeholder: 'Write a callout…', defaultVariant, variants },
         api: { i18n: { t: (message) => translations[message] ?? message } },
         block: { id: 'editor-block-id' },
         readOnly,
@@ -88,6 +88,52 @@ test('falls back to note for a missing or invalid default variant', () => {
     }
 })
 
+test('offers unique built-in variants in the configured order and selects an available default', () => {
+    const variants = ['warning', 'unknown', 'tip', 'warning', null]
+    for (const [defaultVariant, expected] of [
+        ['tip', 'tip'],
+        ['example', 'warning'],
+        ['unknown', 'warning'],
+        [undefined, 'warning'],
+    ]) {
+        const tool = createBlock({}, { variants, defaultVariant })
+        const block = tool.render()
+        const settings = tool.renderSettings()
+
+        assert.deepEqual(settings.map((item) => item.name), ['colored-info-warning', 'colored-info-tip'])
+        assert.equal(settings.find((item) => item.isActive()).name, `colored-info-${expected}`)
+        assert.equal(tool.save(block).code, expected)
+    }
+})
+
+test('restores all choices for empty or invalid variant lists', () => {
+    for (const variants of [undefined, null, [], ['unknown', 42], 'tip']) {
+        const tool = createBlock({}, { variants, defaultVariant: 'example' })
+        assert.equal(tool.renderSettings().length, 5)
+        assert.equal(tool.save(tool.render()).code, 'example')
+    }
+})
+
+test('keeps a saved variant outside the menu until the user picks a replacement', () => {
+    const data = { id: 'existing', code: 'prohibition', title: 'Keep', text: '<b>Body</b>' }
+    const options = { variants: ['tip'], translations: { 'Совет': 'Tip' } }
+    const tool = createBlock(data, options)
+    const block = tool.render()
+    const settings = tool.renderSettings()
+
+    assert.deepEqual(settings.map((item) => item.title), ['Tip'])
+    assert.equal(settings[0].isActive(), false)
+    assert.deepEqual(tool.save(block), data)
+    const preview = createBlock(tool.save(block), { ...options, readOnly: true })
+    assert.deepEqual(preview.renderSettings(), [])
+    assert.deepEqual(preview.save(preview.render()), data)
+
+    settings[0].onActivate()
+    assert.equal(settings[0].isActive(), true)
+    assert.equal(block.querySelector('textarea').placeholder, 'Tip')
+    assert.deepEqual(tool.save(block), { ...data, code: 'tip' })
+})
+
 test('keeps saved codes and the legacy note fallback regardless of the configured default', () => {
     for (const defaultVariant of ['warning', 'unknown']) {
         for (const [data, expected] of [
@@ -100,7 +146,7 @@ test('keeps saved codes and the legacy note fallback regardless of the configure
             [{ id: 'legacy-id' }, 'note'],
         ]) {
             for (const readOnly of [false, true]) {
-                const tool = createBlock(data, { defaultVariant, readOnly })
+                const tool = createBlock(data, { defaultVariant, readOnly, variants: ['warning'] })
                 assert.equal(tool.save(tool.render()).code, expected)
             }
         }

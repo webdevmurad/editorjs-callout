@@ -15,8 +15,14 @@
             const saved = sessionStorage.getItem('saved-callout')
             const params = new URLSearchParams(location.search)
             const russian = params.get('lang') === 'ru'
-            const callout = params.has('defaultVariant')
-                ? { class: CalloutBlock, config: { defaultVariant: params.get('defaultVariant') } }
+            const callout = params.has('defaultVariant') || params.has('variants')
+                ? {
+                    class: CalloutBlock,
+                    config: {
+                        defaultVariant: params.get('defaultVariant') ?? undefined,
+                        variants: params.get('variants')?.split(','),
+                    },
+                }
                 : CalloutBlock
             const messages = russian
                 ? { 'Callout title': 'Заголовок Callout', 'Callout text': 'Текст Callout' }
