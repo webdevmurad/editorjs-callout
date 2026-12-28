@@ -22,6 +22,19 @@ export type CalloutBlockConfig = {
 
 type Section = (typeof BLOCKS_SECTION)[number]
 
+function menuSections(config?: CalloutBlockConfig): readonly Section[] {
+    const variants = Array.isArray(config?.variants)
+        ? [...new Set(config.variants)]
+            .map((code) => BLOCKS_SECTION.find((section) => section.code === code))
+            .filter((section) => section !== undefined)
+        : []
+    return variants.length ? variants : BLOCKS_SECTION
+}
+
+function defaultSection(sections: readonly Section[], config?: CalloutBlockConfig): Section {
+    return sections.find((section) => section.code === config?.defaultVariant) ?? sections[0]
+}
+
 let nextDomId = 1
 
 function createDomId(): string {
@@ -106,8 +119,8 @@ function flattenBlocks(fragment: DocumentFragment, selector: string): void {
     }
 }
 
-function sanitizeBlockHtml(html: string, source: 'paste' | 'stored'): DocumentFragment | null {
-    const blockTags = source === 'paste'
+function sanitizeBlockHtml(html: string, source: 'inline' | 'stored'): DocumentFragment | null {
+    const blockTags = source === 'inline'
         ? ['div', 'p', 'ul', 'ol', 'li', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td']
         : ['div', 'p']
     const fragment = DOMPurify.sanitize(html, {
@@ -116,14 +129,14 @@ function sanitizeBlockHtml(html: string, source: 'paste' | 'stored'): DocumentFr
         RETURN_DOM_FRAGMENT: true,
     })
     // Leave existing Editor.js line markup intact when no stored paragraphs need converting.
-    if (fragment && (source === 'paste' || fragment.querySelector('p'))) {
+    if (fragment && (source === 'inline' || fragment.querySelector('p'))) {
         flattenBlocks(fragment, blockTags.join(','))
     }
     return fragment
 }
 
-function sanitizePastedHtml(html: string, document: Document): string {
-    const fragment = sanitizeBlockHtml(html, 'paste')
+function sanitizeInlineHtml(html: string, document: Document): string {
+    const fragment = sanitizeBlockHtml(html, 'inline')
     if (!fragment) {
         return ''
     }
@@ -135,6 +148,51 @@ function sanitizePastedHtml(html: string, document: Document): string {
 
 function sanitizeText(text: string): string {
     return DOMPurify.sanitize(text, textSanitizerOptions())
+}
+
+// Editor.js 2.31.7 cleans conversion strings with the target's top-level rules.
+// The built-in paragraph declares its supported tags under the text field only.
+function enableParagraphFormatting(api: API): void {
+    const paragraph = api.tools?.getBlockTools().find((tool) => tool.name === 'paragraph' && tool.isInternal)
+    const rules = paragraph?.conversionConfig?.import === 'text' ? paragraph.sanitizeConfig : undefined
+    if (!rules || !Object.isExtensible(rules) || !rules.text || typeof rules.text !== 'object') {
+        return
+    }
+
+    for (const tag of ['b', 'i', 'br']) {
+        if (rules.text[tag] && !(tag in rules)) {
+            rules[tag] = {}
+        }
+    }
+    const link: unknown = rules.text.a
+    if (!('a' in rules) && link && typeof link === 'object' && 'href' in link && link.href === true) {
+        rules.a = (element) => {
+            const href = element.getAttribute('href')
+            return href && DOMPurify.isValidAttribute('a', 'href', href) ? { href: true } : false
+        }
+    }
+}
+
+function exportParagraph(data: CalloutBlockData): string {
+    const content = document.createElement('span')
+    const title = singleLineTitle(data.title ?? '').trim()
+    const body = sanitizeBlockHtml(data.text ?? '', 'inline')
+    if (title) {
+        content.textContent = title
+        if (body?.textContent) {
+            content.appendChild(document.createElement('br'))
+        }
+    }
+    if (body) {
+        // The paragraph's built-in bold and italic tools use b and i.
+        for (const element of body.querySelectorAll('strong, em')) {
+            const inline = document.createElement(element.tagName === 'STRONG' ? 'b' : 'i')
+            inline.append(...element.childNodes)
+            element.replaceWith(inline)
+        }
+        content.appendChild(body)
+    }
+    return content.innerHTML
 }
 
 export class CalloutBlock implements BlockTool {
@@ -160,8 +218,20 @@ export class CalloutBlock implements BlockTool {
         return true
     }
 
+    static get conversionConfig() {
+        return {
+            import: (text: string, config?: CalloutBlockConfig) => ({
+                code: defaultSection(menuSections(config), config).code,
+                text: sanitizeInlineHtml(text, document),
+            }),
+            export: exportParagraph,
+        }
+    }
+
     static get sanitize(): Record<string, SanitizerConfig> {
         return {
+            // Conversion uses flat tag rules, while saving uses the field rules below.
+            ...textSanitizerRules(),
             // Editor.js accepts true for a plain-text field at runtime, but its type omits it.
             title: true as unknown as SanitizerConfig,
             text: textSanitizerRules(),
@@ -179,17 +249,15 @@ export class CalloutBlock implements BlockTool {
         this.i18n = api.i18n
         this.initialTitle = typeof data?.title === 'string' ? singleLineTitle(data.title).trim() : ''
 
-        const variants = Array.isArray(config?.variants)
-            ? [...new Set(config.variants)]
-                .map((code) => this.getSelectedData(code))
-                .filter((section) => section !== undefined)
-            : []
-        this.menuSections = variants.length ? variants : BLOCKS_SECTION
+        if (!readOnly) {
+            enableParagraphFormatting(api)
+        }
+        this.menuSections = menuSections(config)
 
         // Only new blocks (empty data in Editor.js) are limited to the menu choices.
         const isNew = Object.keys(data ?? {}).length === 0
         const section = isNew
-            ? this.menuSections.find((item) => item.code === config?.defaultVariant) ?? this.menuSections[0]
+            ? defaultSection(this.menuSections, config)
             : this.getSelectedData(data?.code) ?? BLOCKS_SECTION[0]
         const legacyId = typeof data?.id === 'string' ? data.id.trim() : ''
         this.dataId = legacyId && legacyId !== 'null' ? legacyId : block.id
@@ -315,7 +383,7 @@ export class CalloutBlock implements BlockTool {
                     return
                 }
 
-                let html = richText ? sanitizePastedHtml(richText, document) : ''
+                let html = richText ? sanitizeInlineHtml(richText, document) : ''
                 if (!html && text) {
                     const plainText = document.createElement('span')
                     plainText.textContent = text

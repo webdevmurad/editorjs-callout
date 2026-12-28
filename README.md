@@ -102,6 +102,17 @@ config: {
 - The menu ignores unknown codes and keeps only the first occurrence of each code. Omitting `variants`, passing a non-array, or providing no valid choices restores all five variants in their original order.
 - A saved variant outside the menu keeps its appearance and code in editing and read-only modes. Saving preserves it until the user selects another variant.
 
+### Convert between paragraphs and Callouts
+
+When building from the current source, open the six-dot block menu and choose **Convert to**.
+
+- In a paragraph, choose **Callout Block**. The entire paragraph becomes the body of a new Callout. The tool uses `defaultVariant` and `variants` just as it does for a new block. The title field starts empty.
+- In a Callout, choose **Text**. A custom title becomes the first line of the paragraph as plain text. The body follows on the next line. Automatic variant labels are omitted. Converting back keeps that first line in the body and does not restore the title or variant.
+
+Callout sanitizes HTML in both directions. With the standard Editor.js paragraph, bold, italic, links and line breaks survive conversion. On export, `<strong>` and `<em>` become `<b>` and `<i>`.
+
+Editor.js 2.31.7 uses top-level sanitizer rules for conversions. Callout mirrors the built-in paragraph's enabled formatting rules there for the current editor instance. This also applies to conversions from other tools into that paragraph.
+
 ### Saved JSON
 
 `await editor.save()` returns the full Editor.js document. This is the saved JSON for the Tip block above. Store the returned object and pass it as the `data` option when creating the editor again.

@@ -24,15 +24,64 @@ after(() => {
     delete globalThis.document
 })
 
-function createBlock(data = {}, { readOnly = false, translations = {}, defaultVariant, variants } = {}) {
+function createBlock(data = {}, { readOnly = false, translations = {}, defaultVariant, variants, tools } = {}) {
     return new CalloutBlock({
         data,
         config: { placeholder: 'Write a callout…', defaultVariant, variants },
-        api: { i18n: { t: (message) => translations[message] ?? message } },
+        api: { tools, i18n: { t: (message) => translations[message] ?? message } },
         block: { id: 'editor-block-id' },
         readOnly,
     })
 }
+
+test('imports sanitized paragraph HTML using the configured choice for a new Callout', () => {
+    const convert = CalloutBlock.conversionConfig
+    const text = '<b class="bold">Save</b> <i>this</i><br><a href="/guide" title="Guide">link</a>' +
+        '<img src="/extra.png"><a href="javascript:void(0)">unsafe</a>'
+    const clean = '<b>Save</b> <i>this</i><br><a href="/guide">link</a><a>unsafe</a>'
+
+    assert.deepEqual(convert.import(text), { code: 'note', text: clean })
+    assert.deepEqual(convert.import(text, { variants: ['tip', 'warning'], defaultVariant: 'example' }), {
+        code: 'tip',
+        text: clean,
+    })
+    assert.deepEqual(convert.import('', { defaultVariant: 'warning' }), { code: 'warning', text: '' })
+})
+
+test('exports a sanitized paragraph with a plain-text custom title and no automatic label', () => {
+    const convert = CalloutBlock.conversionConfig
+    const text = '<strong class="accent">Bold</strong><div><em>Italic</em> <a href="/guide">link</a></div>' +
+        '<div><a href="javascript:void(0)">unsafe</a><img src="/extra.png"></div>'
+    const clean = '<b>Bold</b><br><i>Italic</i> <a href="/guide">link</a><br><a>unsafe</a>'
+
+    assert.equal(convert.export({ code: 'tip', text }), clean)
+    assert.equal(convert.export({ title: '   ', text }), clean)
+    assert.equal(convert.export({ title: '  <i>A</i> & B  ', text }), '&lt;i&gt;A&lt;/i&gt; &amp; B<br>' + clean)
+    assert.equal(convert.export({ title: 'Title only', text: '' }), 'Title only')
+    assert.equal(convert.export({ code: 'warning' }), '')
+})
+
+test('respects disabled paragraph formatting and leaves other tools unchanged', () => {
+    const text = { br: true, b: {}, a: { href: true } }
+    const rules = { text, b: false }
+    const other = { text }
+    const tools = {
+        getBlockTools: () => [
+            { name: 'paragraph', isInternal: false, sanitizeConfig: other, conversionConfig: { import: 'text' } },
+            { name: 'paragraph', isInternal: true, sanitizeConfig: rules, conversionConfig: { import: 'text' } },
+        ],
+    }
+    createBlock({}, { tools })
+    assert.deepEqual(other, { text })
+    assert.equal(rules.b, false)
+    assert.equal('i' in rules, false)
+    assert.deepEqual(rules.br, {})
+    const link = window.document.createElement('a')
+    link.setAttribute('href', '/guide')
+    assert.deepEqual(rules.a(link), { href: true })
+    link.setAttribute('href', 'javascript:void(0)')
+    assert.equal(rules.a(link), false)
+})
 
 test('saves the variant, legacy ID, and edited title and body', () => {
     const tool = createBlock({ id: ' legacy-id ', code: 'tip', title: 'Original title' })

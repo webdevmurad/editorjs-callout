@@ -72,6 +72,8 @@ const invalidConfig: CalloutBlockConfig = { defaultVariant: 'unknown' }
 // @ts-expect-error The settings menu accepts only built-in variant codes.
 const invalidMenu: CalloutBlockConfig = { variants: ['tip', 'unknown'] }
 const data: CalloutBlockData = { code: 'note', text: 'Installed from the archive' }
+const converted: CalloutBlockData = CalloutBlock.conversionConfig.import('Paragraph', config)
+const paragraph: string = CalloutBlock.conversionConfig.export(data)
 `)
     const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc')
     runNode([tsc, '--noEmit', '--strict', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--target', 'ES2022', 'smoke.ts'], consumer)
