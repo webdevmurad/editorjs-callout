@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
@@ -36,6 +36,9 @@ try {
     const installedRoot = join(consumer, 'node_modules', manifest.name)
     const installed = JSON.parse(readFileSync(join(installedRoot, 'package.json'), 'utf8'))
     assert.equal(installed.version, manifest.version, 'Installed package version differs from the release version.')
+    for (const path of ['index.html', 'playground']) {
+        assert(!existsSync(join(installedRoot, path)), `Unexpected demo files in the package: ${path}`)
+    }
     const entries = {
         'JavaScript export': installed.exports?.['.']?.import,
         'TypeScript declaration': installed.types,
@@ -64,9 +67,12 @@ import { CalloutBlock, type CalloutBlockConfig, type CalloutBlockData } from 'ed
 const tool: typeof CalloutBlock = CalloutBlock
 const config: CalloutBlockConfig = {
     placeholder: 'Write a callout',
+    appearance: 'card',
     defaultVariant: 'warning',
     variants: ['warning', 'tip'] as const,
 }
+// @ts-expect-error Only the built-in layouts are supported.
+const invalidAppearance: CalloutBlockConfig = { appearance: 'unknown' }
 // @ts-expect-error Only the supported variant codes are valid defaults.
 const invalidConfig: CalloutBlockConfig = { defaultVariant: 'unknown' }
 // @ts-expect-error The settings menu accepts only built-in variant codes.

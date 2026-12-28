@@ -2,7 +2,7 @@
 
 **English** · [Русский](README.ru.md)
 
-Add notes, tips, warnings, examples, and prohibitions to Editor.js. Each block has a selectable appearance, an editable plain-text title, and a body that supports basic formatting and links.
+Add notes, tips, warnings, examples, and prohibitions to Editor.js. Each block has a selectable variant, an editable plain-text title, and a body that supports basic formatting and links.
 
 > **Project history**
 >
@@ -147,6 +147,35 @@ Editor.js 2.31.7 uses top-level sanitizer rules for conversions. Callout mirrors
 
 When building from the current source, Callout follows the editor container’s CSS `color-scheme`. Set `color-scheme: dark` on the container or an ancestor for a dark theme, or `color-scheme: light dark` to follow the system preference.
 
+### Choose the Callout layout
+
+When building from the current source, Callouts use **Minimal** by default. A subtle background and a stripe at the start of the block highlight the variant. To use **Card** with a neutral surface and a tinted icon tile, set `appearance` in the tool's `config`.
+
+```js
+config: { appearance: 'card', defaultVariant: 'tip' },
+```
+
+Use `'minimal'` or omit `appearance` to restore Minimal. Invalid values also fall back to Minimal. The layout applies to all variants in this editor, including existing blocks and read-only views. It is independent of `defaultVariant` and `variants` and is never saved in the document.
+
+### Customize Callout styles
+
+Set CSS custom properties on the editor container. They work with both layouts in editing and read-only modes. Other editors keep their own styles.
+
+```css
+#editorjs {
+    --editorjs-callout-padding: 12px 20px;
+    --editorjs-callout-border-radius: 6px;
+    --editorjs-callout-tip-accent: light-dark(#0f766e, #5eead4);
+    --editorjs-callout-tip-surface: light-dark(#f0fdfa, #042f2e);
+}
+```
+
+Both layouts use `15px 16px` padding. Minimal rounds the corners along the stripe to `3px` and the opposite corners to `9px`. Card uses `15px` corners. The radius override applies to all four corners.
+
+Replace `tip` in the color properties with `note`, `tip`, `warning`, `example` or `prohibition`. The accent colors the icon, links and focus outline. In Minimal it also colors the title and stripe. In Card the title and border stay neutral. The surface sets the block background in either layout.
+
+Use a single color for both themes or `light-dark(light, dark)` to follow `color-scheme`. Omit a property to keep its default. Check text and link contrast in both themes.
+
 ### Translate variant labels and accessible field names
 
 Pass the following object as the `i18n` option in your Editor.js configuration. In `i18n.messages.tools.calloutBlock`, keep the Russian variant keys and replace the values with your translations. Variants without translations keep their original Russian labels.
@@ -170,6 +199,14 @@ const i18n = {
 To see the translations, hover over a callout and open its six-dot settings menu. Choose a variant and clear the title field to see the translated default title. This default also appears in read-only mode. Custom titles are displayed as entered.
 
 The `Callout title` and `Callout text` keys in the same object set the names that screen readers announce for the editable title and body. For a Russian interface, add `'Callout title': 'Заголовок Callout'` and `'Callout text': 'Текст Callout'`. An omitted key keeps its default English name.
+
+## Try the interactive demo
+
+From a local clone, run `npm ci` and then `npm run dev`. Open the local URL printed by Vite. Add `?lang=en` or `?lang=ru` to choose the initial language.
+
+Edit a title or select text to format it. Use the six-dot block menu to switch variants. Try Minimal and Card, light and dark themes, English and Russian, and read-only mode. Changing the interface language leaves your document text intact.
+
+Choose **Save JSON** to display the result of `editor.save()`. Edit a block, then choose **Load JSON** to replace the document with the displayed snapshot. The snapshot lives in memory until you refresh the page. Copy it with the button in the JSON panel.
 
 ## Build from a local clone
 

@@ -10,10 +10,12 @@ function luminance(color) {
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 }
 
-for (const scheme of ['light', 'dark']) {
-    test(`maintains Callout text contrast on a ${scheme} host in both editor modes`, async ({ page }) => {
+for (const [scheme, appearance] of [
+    ['light', 'minimal'], ['light', 'card'], ['dark', 'minimal'], ['dark', 'card'],
+]) {
+    test(`maintains ${appearance} Callout text contrast on a ${scheme} host in both editor modes`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme === 'dark' ? 'light' : 'dark' })
-        await page.goto('/e2e/fixtures/callout.html')
+        await page.goto(`/e2e/fixtures/callout.html?appearance=${appearance}`)
         const callouts = page.locator('#editorjs [id-code]')
         await expect(callouts).toHaveCount(1)
         await page.evaluate(async ({ scheme, variants }) => {
