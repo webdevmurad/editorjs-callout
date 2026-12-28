@@ -243,7 +243,9 @@ For the first deployment, select **GitHub Actions** under **Settings â†’ Pages â
 
 Run `npm ci` to install the locked dependencies and build the package. To rebuild after changing the source, run `npm run build`. The JavaScript, TypeScript declarations, and stylesheet are written to `dist/`. Use `npm pack` to create a tarball you can install in another project.
 
-Run `npm test` to rebuild the package and run the automated block tests.
+Run `npm test` to rebuild the package and run the automated tests.
+
+After `npm ci`, run `npm run check:size` on Node.js 24 to reproduce the bundle size check that runs on every push and pull request. It compares two Vite production builds of Editor.js, one with Callout and one without. Each JS and CSS file is compressed separately with gzip level 9. The added size, including DOMPurify, must stay within 18 KiB (18,432 bytes).
 
 GitHub Actions runs `npm ci` and `npm test` on Node.js 20.19.0, 22.12.0, 24.x, and 26.x. The package contents check and the separate Chromium, Firefox, and WebKit jobs run on Node.js 24.x.
 
