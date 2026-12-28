@@ -12,6 +12,16 @@ Add notes, tips, warnings, examples, and prohibitions to Editor.js. Each block h
 
 ## Install
 
+### Install from npm
+
+Use this command once the first npm release (1.0.0) is published. For earlier releases, use the GitHub tag or archive below.
+
+```sh
+npm install @editorjs/editorjs@2.31.7 editorjs-callout
+```
+
+### Install from a GitHub tag
+
 Install [v0.7.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.7.0) from GitHub into an app that bundles ES modules and CSS. Editor.js is a peer dependency. The plugin installs DOMPurify as a runtime dependency.
 
 ```sh
@@ -230,6 +240,28 @@ To run only one browser, pass its project name, for example `npm run test:browse
 For tags that include the **Release package** workflow, publishing a GitHub Release builds the tagged revision, checks the package version against the tag, installs the archive in a clean project, and attaches it to the release. Verify that the workflow passed and the `.tgz` appears under **Assets**.
 
 For an immutable release, push the tag and save the release as a draft. In GitHub Actions, run **Release package** with that tag before publishing the draft.
+
+## Publishing to npm
+
+Only a published stable GitHub Release can publish to npm. Use a `vX.Y.Z` tag matching the package version at the tip of `main`. Wait for **Tests** to pass on that exact `main` commit before publishing the release. Manual runs only prepare the GitHub asset.
+
+### First publication (1.0.0)
+
+1. Verify your npm email, enable 2FA and run `npm login` and `npm whoami` against the public registry. Check `npm view editorjs-callout maintainers`. A 404 does not reserve the name. If the package exists, confirm write access before proceeding.
+2. In GitHub repository settings, restrict the `npm` environment to tags matching `v*`. Protect release tags and review changes to `.github/workflows/release.yml`.
+3. If the package is missing, **Release package** stops after checking the release asset and reports the first publication in its summary. Download `editorjs-callout-1.0.0.tgz` from **Assets** into an empty directory. Compare this command's output with the summary and stop on any mismatch.
+
+```sh
+node -e "console.log('sha512-'+require('node:crypto').createHash('sha512').update(require('node:fs').readFileSync('editorjs-callout-1.0.0.tgz')).digest('base64'))"
+```
+
+4. Publish that file once with `npm publish ./editorjs-callout-1.0.0.tgz --access public --ignore-scripts --registry=https://registry.npmjs.org/` and confirm 2FA. Re-run the original **Release package** run for the published release. Confirm **verify-npm** succeeds before advancing `main`.
+
+### Subsequent releases
+
+Within two days before the first automated publication, configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) in the package settings. Choose GitHub Actions, owner `webdevmurad`, repository `editorjs-callout`, workflow `release.yml`, environment `npm` and allow `npm publish`. A new connection expires after two days without a successful publication. The GitHub-hosted runner uses Node.js 24 and npm 11.5.1 or later with OIDC. No npm secret is needed.
+
+The workflow publishes the verified GitHub asset. An existing version must have the same SHA-512 integrity or the job fails. Both new and existing versions are installed from npm with Editor.js in a clean project to check integrity, version, JavaScript, CSS and TypeScript declarations. After the first successful OIDC publication, require 2FA and disallow token publishing in npm settings.
 
 ## Sync `dev` after a release
 
