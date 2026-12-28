@@ -19,6 +19,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Check Callout bundle size
+        run: npm run check:size
       - name: Verify package contents
         run: npm run pack:release -- "$RUNNER_TEMP"
       - run: npm test
