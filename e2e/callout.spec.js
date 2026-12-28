@@ -24,6 +24,39 @@ async function paste(body, browserName, data) {
     }, data)
 }
 
+for (const [defaultVariant, expected] of [['warning', 'warning'], ['unknown', 'note']]) {
+    test(`applies defaultVariant=${defaultVariant} only to new Callouts`, async ({ page }) => {
+        await page.goto(`/e2e/fixtures/callout.html?defaultVariant=${defaultVariant}`)
+        await page.evaluate(async () => {
+            await window.editor.isReady
+            await window.editor.blocks.render({
+                blocks: [
+                    { type: 'calloutBlock', data: { code: 'tip', text: 'Saved' } },
+                    { type: 'calloutBlock', data: { text: 'Missing code' } },
+                    { type: 'calloutBlock', data: { code: 'unknown', text: 'Unknown code' } },
+                ],
+            })
+            window.editor.blocks.insert('calloutBlock', {}, undefined, 3)
+        })
+
+        const callouts = page.locator('#editorjs [id-code]')
+        await expect(callouts).toHaveCount(4)
+        await expect(callouts.last()).toHaveAttribute('id-code', expected)
+        await callouts.last().getByRole('textbox', { name: 'Callout text' }).fill('New')
+
+        const saved = await page.evaluate(async () => {
+            const data = await window.editor.save()
+            sessionStorage.setItem('saved-callout', JSON.stringify(data))
+            return data.blocks
+        })
+        expect(saved.map((block) => block.data.code)).toEqual(['tip', 'note', 'note', expected])
+
+        await page.goto('/e2e/fixtures/callout.html?defaultVariant=example')
+        await page.evaluate(() => window.editor.isReady)
+        expect(await page.evaluate(async () => (await window.editor.save()).blocks)).toEqual(saved)
+    })
+}
+
 test('exposes distinct localized accessible names for the title and body', async ({ page }) => {
     await page.goto('/e2e/fixtures/callout.html?lang=ru')
     const title = page.getByRole('textbox', { name: 'Заголовок Callout', exact: true })

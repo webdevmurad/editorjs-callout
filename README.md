@@ -75,6 +75,18 @@ Press `Enter` or `Shift+Enter` in the callout body to start a new line. To add a
 
 TypeScript users can also import `CalloutBlockConfig` and `CalloutBlockData` from `editorjs-callout`.
 
+### Default variant for new Callouts
+
+When building from the current source, set `defaultVariant` in the tool's `config` to choose how new Callouts start.
+
+```js
+config: { placeholder: 'Write a callout…', defaultVariant: 'warning' },
+```
+
+Choose `note`, `tip`, `warning`, `example`, or `prohibition`. A missing or invalid option defaults to `note`.
+
+Editor.js passes `data: {}` for a new block. A completely empty object in a document is treated the same way. If the block has any saved fields, Callout uses its `data.code` and falls back to `note` when that code is missing or unknown.
+
 ### Saved JSON
 
 `await editor.save()` returns the full Editor.js document. This is the saved JSON for the Tip block above. Store the returned object and pass it as the `data` option when creating the editor again.

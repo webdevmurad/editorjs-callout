@@ -24,10 +24,10 @@ after(() => {
     delete globalThis.document
 })
 
-function createBlock(data = {}, { readOnly = false, translations = {} } = {}) {
+function createBlock(data = {}, { readOnly = false, translations = {}, defaultVariant } = {}) {
     return new CalloutBlock({
         data,
-        config: { placeholder: 'Write a callout…' },
+        config: { placeholder: 'Write a callout…', defaultVariant },
         api: { i18n: { t: (message) => translations[message] ?? message } },
         block: { id: 'editor-block-id' },
         readOnly,
@@ -67,6 +67,44 @@ test('keeps the legacy ID separate from each rendered Callout ID', () => {
     block.id = 'host-assigned-id'
     assert.equal(original.save(block).id, 'legacy-id')
     assert.equal(preview.save(other).id, 'legacy-id')
+})
+
+test('uses the configured default for new Callouts and saves the selected variant', () => {
+    for (const defaultVariant of ['note', 'tip', 'warning', 'example', 'prohibition']) {
+        const tool = createBlock({}, { defaultVariant })
+        const block = tool.render()
+        const active = tool.renderSettings().find((setting) => setting.isActive())
+
+        assert.equal(active.name, `colored-info-${defaultVariant}`)
+        assert.equal(block.querySelector('textarea').placeholder, active.title)
+        assert.equal(tool.save(block).code, defaultVariant)
+    }
+})
+
+test('falls back to note for a missing or invalid default variant', () => {
+    for (const defaultVariant of [undefined, null, '', 'unknown', 42]) {
+        const tool = createBlock({}, { defaultVariant })
+        assert.equal(tool.save(tool.render()).code, 'note')
+    }
+})
+
+test('keeps saved codes and the legacy note fallback regardless of the configured default', () => {
+    for (const defaultVariant of ['warning', 'unknown']) {
+        for (const [data, expected] of [
+            [{ code: 'tip' }, 'tip'],
+            [{ code: 'unknown' }, 'note'],
+            [{ code: null }, 'note'],
+            [{ code: '' }, 'note'],
+            [{ text: '' }, 'note'],
+            [{ title: 'Legacy title' }, 'note'],
+            [{ id: 'legacy-id' }, 'note'],
+        ]) {
+            for (const readOnly of [false, true]) {
+                const tool = createBlock(data, { defaultVariant, readOnly })
+                assert.equal(tool.save(tool.render()).code, expected)
+            }
+        }
+    }
 })
 
 test('uses the editor ID and the note variant when stored values are invalid', () => {
