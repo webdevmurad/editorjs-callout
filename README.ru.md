@@ -2,15 +2,31 @@
 
 [English](README.md) · **Русский**
 
-Добавляйте в Editor.js заметки, советы, предупреждения, примеры и запреты. В каждом блоке можно выбрать вариант, отредактировать текстовый заголовок и добавить основной текст с базовым форматированием и ссылками.
+[![Версия в npm](https://img.shields.io/npm/v/editorjs-callout)](https://www.npmjs.com/package/editorjs-callout)
+[![Тесты в ветке main](https://github.com/webdevmurad/editorjs-callout/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/webdevmurad/editorjs-callout/actions/workflows/test.yml?query=branch%3Amain)
+[![Лицензия MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/webdevmurad/editorjs-callout/blob/main/LICENSE)
+
+Добавляйте в Editor.js заметки, советы, предупреждения, примеры и запреты. Выбирайте оформление Minimal или Card, меняйте заголовок, форматируйте текст и добавляйте ссылки.
+
+**[Открыть демо →](https://webdevmurad.github.io/editorjs-callout/?lang=ru)** · [Установка](#установка) · [Использование](#использование-с-editorjs)
+
+![В редакторе меняют вариант блока с «Заметки» на «Пример», редактируют заголовок и текст, затем сравнивают Card и Minimal в режиме чтения.](assets/callout-block-demo.gif)
 
 > **История проекта**
 >
 > Плагин написали в 2022 году для [Kalimat](https://kalimat.io/). Позже его доработали с помощью OpenAI Codex.
 
-![Демонстрация Callout с выбором оформления, редактированием заголовка, сохранением и загрузкой JSON и режимом чтения](assets/callout-block-demo.gif)
-
 ## Установка
+
+### Установка из npm
+
+Команда станет доступна после первой публикации в npm (1.0.0). Для более ранних версий используйте тег GitHub или архив релиза.
+
+```sh
+npm install @editorjs/editorjs@2.31.7 editorjs-callout
+```
+
+### Установка по тегу GitHub
 
 Установите [v0.7.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v0.7.0) с GitHub в приложение со сборкой ES-модулей и CSS. Для работы плагина нужен Editor.js. DOMPurify устанавливается вместе с плагином.
 
@@ -208,6 +224,21 @@ const i18n = {
 
 Нажмите **Сохранить JSON**, чтобы увидеть результат `editor.save()`. Измените блок и нажмите **Загрузить JSON**, чтобы заменить документ содержимым панели JSON. Данные хранятся в памяти до обновления страницы. Скопировать их можно кнопкой в панели JSON.
 
+### Сборка и публикация демо
+
+После первой публикации демо будет доступно на GitHub Pages по адресу [webdevmurad.github.io/editorjs-callout/](https://webdevmurad.github.io/editorjs-callout/?lang=ru). Редактирование, сохранение и загрузка документа происходят в браузере без отправки его содержимого на сервер.
+
+После `npm ci` выполните две команды и откройте [локальную копию сайта](http://127.0.0.1:5187/editorjs-callout/?lang=ru).
+
+```sh
+npm run build:demo
+npm run preview:demo
+```
+
+Vite собирает сайт в `dist-demo/` с базовым путём `/editorjs-callout/`. Сборка библиотеки остаётся в `dist/`. Демо не входит в npm-пакет.
+
+Перед первой публикацией выберите **GitHub Actions** в **Settings → Pages → Build and deployment → Source**. В окружении `github-pages` разрешите публикацию из `main`. При отправке изменений в `main` workflow [Deploy Callout demo](.github/workflows/pages.yml) публикует только `dist-demo/` и проверяет сайт в Chromium на широком и узком экранах. Локальные браузерные тесты выполняют те же сценарии на сервере предпросмотра.
+
 ## Локальная сборка и тестирование
 
 Выполните `npm ci`, чтобы установить зависимости из lock-файла и собрать пакет. После изменения исходников запустите `npm run build`. JavaScript, декларации TypeScript и стили появятся в `dist/`. Команда `npm pack` создаёт архив для установки в другом проекте.
@@ -230,6 +261,28 @@ npm run test:browser
 Для тегов, в которых есть workflow **Release package**, публикация релиза в GitHub запускает сборку из тега. Workflow сверяет версию пакета с тегом, устанавливает архив в чистый проект и прикладывает его к релизу. Проверьте, что workflow прошёл и `.tgz` появился в разделе **Assets**.
 
 Если включены неизменяемые релизы, запушьте тег и сохраните релиз как черновик. Перед публикацией черновика запустите **Release package** в GitHub Actions с этим тегом.
+
+## Публикация в npm
+
+Публикацию в npm запускает только выход стабильного релиза на GitHub. Создайте тег `vX.Y.Z` на последнем коммите `main` с той же версией в пакете. Перед выпуском релиза дождитесь успешного завершения **Tests** на этом коммите в `main`. Ручной запуск workflow только готовит архив для GitHub.
+
+### Первая публикация (1.0.0)
+
+1. Подтвердите почту в npm, включите 2FA и выполните `npm login` и `npm whoami` для публичного реестра. Проверьте `npm view editorjs-callout maintainers`. Ответ 404 не резервирует имя. Если пакет уже существует, сначала убедитесь, что у вас есть права на публикацию.
+2. В настройках репозитория GitHub разрешите для окружения `npm` только теги по шаблону `v*`. Защитите релизные теги и проверяйте изменения в `.github/workflows/release.yml`.
+3. Если пакета ещё нет, **Release package** завершится после проверки архива и покажет инструкцию для первой публикации. Скачайте `editorjs-callout-1.0.0.tgz` из **Assets** в пустой каталог. Сверьте результат команды с контрольной суммой в сводке запуска. При несовпадении остановитесь.
+
+```sh
+node -e "console.log('sha512-'+require('node:crypto').createHash('sha512').update(require('node:fs').readFileSync('editorjs-callout-1.0.0.tgz')).digest('base64'))"
+```
+
+4. Один раз выполните `npm publish ./editorjs-callout-1.0.0.tgz --access public --ignore-scripts --registry=https://registry.npmjs.org/` и подтвердите публикацию с помощью 2FA. Повторите исходный запуск **Release package** для опубликованного релиза. Дождитесь успешного выполнения **verify-npm** до следующего изменения `main`.
+
+### Следующие релизы
+
+Не раньше чем за двое суток до первой автоматической публикации настройте [Trusted Publishing в npm](https://docs.npmjs.com/trusted-publishers/) в настройках пакета. Выберите GitHub Actions, владельца `webdevmurad`, репозиторий `editorjs-callout`, файл `release.yml`, окружение `npm` и разрешите `npm publish`. Без успешной публикации за двое суток новая настройка истекает. Workflow использует OIDC, Node.js 24 и npm 11.5.1 или новее на сервере GitHub. Секрет npm не нужен.
+
+Workflow публикует проверенный архив из релиза GitHub. Если версия уже есть в npm, несовпадение SHA-512 прерывает процесс. Для новой и существующей версии workflow проверяет установку из npm вместе с Editor.js в чистом проекте, контрольную сумму, версию, JavaScript, CSS и декларации TypeScript. После первой успешной публикации через OIDC включите в npm обязательную 2FA с запретом публикации по токену.
 
 ## Синхронизация `dev` после релиза
 

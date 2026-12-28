@@ -4,15 +4,18 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
-const [outputDirectory, releaseTag] = process.argv.slice(2)
-assert(outputDirectory, 'Usage: npm run pack:release -- <output-directory> [release-tag]')
+const [target, expected] = process.argv.slice(2)
+const fromRegistry = target === '--from-npm'
+assert(target, 'Usage: npm run pack:release -- <output-directory> [release-tag]')
 
 const root = process.cwd()
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const npm = process.env.npm_execpath
-assert(npm, 'Run this script with npm run pack:release.')
-if (releaseTag !== undefined) {
-    assert.equal(releaseTag, `v${manifest.version}`, 'Release tag must match the package version.')
+assert(npm, 'Run this script with npm run pack:release or npm run verify:npm.')
+if (fromRegistry) {
+    assert.match(expected, /^sha512-[A-Za-z0-9+/]{86}==$/, 'Pass the verified archive integrity to npm run verify:npm.')
+} else if (expected !== undefined) {
+    assert.equal(expected, `v${manifest.version}`, 'Release tag must match the package version.')
 }
 
 const tempRoot = resolve(tmpdir())
@@ -26,17 +29,26 @@ function runNode(args, cwd) {
 }
 
 try {
-    runNode([npm, 'pack', '--ignore-scripts', '--pack-destination', temporaryDirectory], root)
+    if (!fromRegistry) {
+        runNode([npm, 'pack', '--ignore-scripts', '--pack-destination', temporaryDirectory], root)
+    }
 
     mkdirSync(consumer)
     writeFileSync(join(consumer, 'package.json'), JSON.stringify({ private: true, type: 'module' }))
     const editorJs = `@editorjs/editorjs@${manifest.devDependencies['@editorjs/editorjs']}`
-    runNode([npm, 'install', '--ignore-scripts', '--no-audit', '--no-fund', editorJs, archive], consumer)
+    const source = fromRegistry ? `${manifest.name}@${manifest.version}` : archive
+    const options = fromRegistry ? ['--prefer-online', '--package-lock=true'] : []
+    runNode([npm, 'install', '--ignore-scripts', '--no-audit', '--no-fund', ...options, editorJs, source], consumer)
+    if (fromRegistry) {
+        const lock = JSON.parse(readFileSync(join(consumer, 'package-lock.json'), 'utf8'))
+        assert.equal(lock.packages[`node_modules/${manifest.name}`].integrity, expected, 'Installed npm archive differs from the release asset.')
+    }
 
     const installedRoot = join(consumer, 'node_modules', manifest.name)
     const installed = JSON.parse(readFileSync(join(installedRoot, 'package.json'), 'utf8'))
+    assert.equal(installed.name, manifest.name)
     assert.equal(installed.version, manifest.version, 'Installed package version differs from the release version.')
-    for (const path of ['index.html', 'playground']) {
+    for (const path of ['index.html', 'playground', 'dist-demo', 'vite.demo.config.js', 'assets/callout-block-demo.gif']) {
         assert(!existsSync(join(installedRoot, path)), `Unexpected demo files in the package: ${path}`)
     }
     const entries = {
@@ -84,10 +96,14 @@ const paragraph: string = CalloutBlock.conversionConfig.export(data)
     const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc')
     runNode([tsc, '--noEmit', '--strict', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--target', 'ES2022', 'smoke.ts'], consumer)
 
-    mkdirSync(outputDirectory, { recursive: true })
-    const destination = resolve(outputDirectory, archiveName)
-    copyFileSync(archive, destination)
-    console.log(`Verified clean installation of ${archiveName}. Archive: ${destination}`)
+    if (fromRegistry) {
+        console.log(`Verified clean installation of ${source} from npm.`)
+    } else {
+        mkdirSync(target, { recursive: true })
+        const destination = resolve(target, archiveName)
+        copyFileSync(archive, destination)
+        console.log(`Verified clean installation of ${archiveName}. Archive: ${destination}`)
+    }
 } finally {
     assert.equal(dirname(temporaryDirectory), tempRoot)
     rmSync(temporaryDirectory, { recursive: true, force: true })

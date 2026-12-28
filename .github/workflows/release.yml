@@ -21,6 +21,8 @@ jobs:
       contents: write
     env:
       RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    outputs:
+      integrity: ${{ steps.asset.outputs.integrity }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,6 +36,7 @@ jobs:
       - name: Build and verify the npm archive
         run: npm run pack:release -- "$RUNNER_TEMP" "$RELEASE_TAG"
       - name: Attach and verify the release asset
+        id: asset
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -46,3 +49,65 @@ jobs:
           downloaded="$RUNNER_TEMP/downloaded-$name"
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$name" --output "$downloaded"
           cmp "$archive" "$downloaded"
+          echo "integrity=sha512-$(openssl dgst -sha512 -binary "$downloaded" | openssl base64 -A)" >> "$GITHUB_OUTPUT"
+
+  publish-npm:
+    needs: upload-package
+    if: github.event_name == 'release' && github.event.action == 'published' && !github.event.release.draft && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    outputs:
+      mode: ${{ steps.prepare.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Check release, main CI, asset integrity and npm version
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          ARCHIVE_INTEGRITY: ${{ needs.upload-package.outputs.integrity }}
+        run: node scripts/npm-release.mjs
+      - name: Publish the verified asset using npm trusted publishing
+        if: steps.prepare.outputs.mode == 'publish'
+        env:
+          ARCHIVE: ${{ steps.prepare.outputs.archive }}
+        run: npm publish "./$ARCHIVE" --access public --ignore-scripts --registry=https://registry.npmjs.org/
+
+  verify-npm:
+    needs: [upload-package, publish-npm]
+    if: needs.publish-npm.outputs.mode == 'publish' || needs.publish-npm.outputs.mode == 'verify'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - name: Install from npm and verify the published package
+        env:
+          ARCHIVE_INTEGRITY: ${{ needs.upload-package.outputs.integrity }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+        run: |
+          for attempt in {1..12}; do
+            if npm view "editorjs-callout@${RELEASE_TAG#v}" version --prefer-online --fetch-retries=0; then
+              break
+            fi
+            sleep 5
+          done
+          npm run verify:npm -- "$ARCHIVE_INTEGRITY"
