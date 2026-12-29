@@ -362,6 +362,36 @@ test('pastes multiline plain text at the caret and over a selection inside the c
     await expect(body).toHaveJSProperty('innerText', expectedText)
 })
 
+test('keeps lists and table cells separate across two JSON reloads', async ({ page }) => {
+    const html = 'Start<ul><li>Red</li><li>Blue<ol><li><b>Green</b></li></ol></li></ul>' +
+        '<table><tr><th>A</th><th>B</th></tr><tr><td>12</td><td>34</td></tr></table>' +
+        '<br><br><a href="/guide">End</a>'
+    const expected = 'Start\nRed\nBlue\nGreen\nA · B\n12 · 34\n\nEnd'
+    await page.goto('/e2e/fixtures/callout.html')
+    await page.evaluate(async (text) => {
+        await window.editor.isReady
+        await window.editor.blocks.render({ blocks: [{ type: 'calloutBlock', data: { text } }] })
+    }, html)
+
+    const body = page.getByRole('textbox', { name: 'Callout text' })
+    for (let cycle = 0; cycle < 2; cycle++) {
+        await expect(body).toHaveJSProperty('innerText', expected)
+        const saved = await page.evaluate(async () => {
+            const data = await window.editor.save()
+            sessionStorage.setItem('saved-callout', JSON.stringify(data))
+            return data.blocks
+        })
+        expect(saved).toHaveLength(1)
+        expect(saved[0].data.text).toBe('Start<br>Red<br>Blue<br><b>Green</b><br>A · B<br>12 · 34<br><br><a href="/guide">End</a>')
+        await page.reload()
+        await page.evaluate(() => window.editor.isReady)
+    }
+
+    await expect(body).toHaveJSProperty('innerText', expected)
+    await page.evaluate(() => window.editor.readOnly.toggle(true))
+    await expect(page.locator('[id-code] [contenteditable="false"]')).toHaveJSProperty('innerText', expected)
+})
+
 test('loads and pastes the same paragraph breaks across repeated saves and reloads', async ({ page, browserName }) => {
     const html = [
         '<p>First <strong style="color: red">line</strong></p>',
