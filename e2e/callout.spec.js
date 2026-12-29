@@ -242,6 +242,63 @@ test('keeps independent Callout copies and distinct DOM IDs after reloading', as
     await expectUniqueIds()
 })
 
+test('selects Tip and dismisses the Callout settings with the keyboard', async ({ page }) => {
+    await page.goto('/e2e/fixtures/callout.html')
+    const content = { title: 'Keyboard shortcuts', text: 'Press <b>Enter</b> to <i>confirm</i>.' }
+    await page.evaluate(async (content) => {
+        await window.editor.isReady
+        await window.editor.blocks.render({
+            blocks: [{ type: 'calloutBlock', data: { code: 'note', ...content } }],
+        })
+    }, content)
+
+    const block = page.locator('#editorjs [id-code]')
+    const title = block.getByRole('textbox', { name: 'Callout title' })
+    const body = block.getByRole('textbox', { name: 'Callout text' })
+    const menu = page.locator('.ce-settings .ce-popover--opened')
+    const note = menu.locator('[data-item-name="colored-info-note"]')
+    const tip = menu.locator('[data-item-name="colored-info-tip"]')
+
+    async function focusNoteInSettings() {
+        await body.click()
+        await expect(body).toBeFocused()
+        await page.keyboard.press('ControlOrMeta+Slash')
+        await expect(menu.getByRole('textbox')).toBeFocused()
+        await page.keyboard.press('ArrowDown')
+        await expect(note).toContainClass('ce-popover-item--focused')
+    }
+
+    async function expectTip() {
+        await expect(menu).toHaveCount(0)
+        await expect(block).toHaveAttribute('id-code', 'tip')
+        await expect(title).toHaveValue(content.title)
+        await expect(body).toHaveJSProperty('innerHTML', content.text)
+    }
+
+    await expect(block).toHaveAttribute('id-code', 'note')
+    await focusNoteInSettings()
+    await page.keyboard.press('ArrowDown')
+    await expect(tip).toContainClass('ce-popover-item--focused')
+    await page.keyboard.press('Enter')
+    await expectTip()
+
+    await focusNoteInSettings()
+    await page.keyboard.press('Escape')
+    await expectTip()
+
+    const saved = await page.evaluate(async () => {
+        const data = await window.editor.save()
+        sessionStorage.setItem('saved-callout', JSON.stringify(data))
+        return data.blocks
+    })
+    expect(saved).toMatchObject([{ type: 'calloutBlock', data: { code: 'tip', ...content } }])
+
+    await page.reload()
+    await page.evaluate(() => window.editor.isReady)
+    await expectTip()
+    expect(await page.evaluate(async () => (await window.editor.save()).blocks)).toEqual(saved)
+})
+
 test('saves and reloads a callout edited in Editor.js', async ({ page }) => {
     await page.goto('/e2e/fixtures/callout.html')
     const body = page.getByRole('textbox', { name: 'Callout text', exact: true })
