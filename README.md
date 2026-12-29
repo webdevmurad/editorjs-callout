@@ -14,7 +14,7 @@ Add notes, tips, warnings, examples, and prohibitions to Editor.js. Choose Minim
 
 > **Project history**
 >
-> Originally written in 2022 for [Kalimat](https://kalimat.io/). The plugin was later refined with the help of OpenAI Codex.
+> Originally written in 2023 for [Kalimat](https://kalimat.io/). The plugin was later refined with the help of OpenAI Codex.
 
 ## Install
 
