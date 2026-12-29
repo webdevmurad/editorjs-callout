@@ -2,7 +2,7 @@ import type { API, BlockTool, BlockToolConstructorOptions, SanitizerConfig } fro
 import DOMPurify, { type Config as DOMPurifyConfig } from 'dompurify'
 
 import { calloutBlockIcon } from './assets/blockIcon'
-import { BLOCKS_SECTION } from './sections'
+import { BLOCKS_SECTION } from './sections.js'
 import styles from './callout-block.module.css'
 
 export const CALLOUT_BLOCK_TYPE = 'calloutBlock'
