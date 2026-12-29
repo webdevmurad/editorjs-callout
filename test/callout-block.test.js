@@ -256,6 +256,30 @@ test('preserves paragraphs and blank lines in stored HTML in both editor modes',
     }
 })
 
+test('keeps list items and table cells separate in stored HTML in both editor modes', () => {
+    const cases = [
+        ['<ul><li>Red</li><li>Blue</li></ul>', 'Red<br>Blue'],
+        ['<table><tr><td>12</td><td>34</td></tr></table>', '12 · 34'],
+        [
+            'Start<ol><li>One<ul><li><em>Two</em></li></ul></li><li>Three</li></ol>' +
+                '<table><thead><tr><th>A</th><th>B</th></tr></thead>' +
+                '<tbody><tr><td><strong style="color:red">12</strong></td>' +
+                '<td><a href="/guide" title="extra">34</a></td></tr></tbody></table><br><br>End',
+            'Start<br>One<br><em>Two</em><br>Three<br>A · B<br>' +
+                '<strong>12</strong> · <a href="/guide">34</a><br><br>End',
+        ],
+    ]
+
+    for (const [text, expected] of cases) {
+        for (const readOnly of [false, true]) {
+            const tool = createBlock({ text }, { readOnly })
+            const block = tool.render()
+            assert.equal(block.querySelector('[contenteditable]').innerHTML, expected)
+            assert.equal(tool.save(block).text, expected)
+        }
+    }
+})
+
 test('keeps existing line breaks stable when loading stored HTML', () => {
     for (const [text, expected] of [
         ['<p>First</p><p>Second</p>', 'First<br>Second'],

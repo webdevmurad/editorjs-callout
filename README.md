@@ -157,6 +157,8 @@ Editor.js 2.31.7 uses top-level sanitizer rules for conversions. Callout mirrors
 - `data.title` is an optional plain-text title. Omitting it or clearing the field restores the selected variant’s default title.
 - `data.text` is the formatted HTML body. The block sanitizes it when loading and saving, keeping supported formatting such as `<b>`.
 
+When loading HTML from `data.text`, Callout puts each list item on a separate line, including nested items in document order. Table rows start on separate lines, with ` · ` between cells. For example, two adjacent cells containing `12` and `34` become `12 · 34`. Saving keeps the line breaks and supported inline formatting and removes the list and table markup.
+
 ### Light and dark themes
 
 When building from the current source, Callout follows the editor container’s CSS `color-scheme`. Set `color-scheme: dark` on the container or an ancestor for a dark theme, or `color-scheme: light dark` to follow the system preference.
