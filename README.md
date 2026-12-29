@@ -286,6 +286,8 @@ Within two days before the first automated publication, configure [npm trusted p
 
 The workflow publishes the verified GitHub asset. An existing version must have the same SHA-512 integrity or the job fails. Both new and existing versions are installed from npm with Editor.js in a clean project to check integrity, version, JavaScript, CSS and TypeScript declarations. After the first successful OIDC publication, require 2FA and disallow token publishing in npm settings.
 
+The `verify-npm` job waits up to five minutes for the exact release version to appear in the public registry, including time spent on requests. If it times out, re-run only the failed `verify-npm` job once the version is available. Do not publish again. An archive integrity mismatch stops verification immediately.
+
 ## Sync `dev` after a release
 
 After publishing a release from `main`, bring its commits into `dev` through a pull request. Replace `vX.Y.Z` with the release tag.
