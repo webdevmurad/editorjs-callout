@@ -94,7 +94,13 @@ const converted: CalloutBlockData = CalloutBlock.conversionConfig.import('Paragr
 const paragraph: string = CalloutBlock.conversionConfig.export(data)
 `)
     const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc')
-    runNode([tsc, '--noEmit', '--strict', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--target', 'ES2022', 'smoke.ts'], consumer)
+    for (const [module, resolution] of [['ESNext', 'Bundler'], ['NodeNext', 'NodeNext']]) {
+        console.log(`Checking TypeScript declarations with ${module}/${resolution}`)
+        runNode([
+            tsc, '--noEmit', '--strict', '--skipLibCheck', 'false', '--target', 'ES2022',
+            '--module', module, '--moduleResolution', resolution, 'smoke.ts',
+        ], consumer)
+    }
 
     if (fromRegistry) {
         console.log(`Verified clean installation of ${source} from npm.`)
