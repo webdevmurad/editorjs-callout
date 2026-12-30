@@ -24,10 +24,10 @@ after(() => {
     delete globalThis.document
 })
 
-function createBlock(data = {}, { readOnly = false, translations = {}, defaultVariant, variants, tools } = {}) {
+function createBlock(data = {}, { readOnly = false, translations = {}, tools, ...config } = {}) {
     return new CalloutBlock({
         data,
-        config: { placeholder: 'Write a callout…', defaultVariant, variants },
+        config: { placeholder: 'Write a callout…', ...config },
         api: { tools, i18n: { t: (message) => translations[message] ?? message } },
         block: { id: 'editor-block-id' },
         readOnly,
@@ -134,6 +134,74 @@ test('falls back to note for a missing or invalid default variant', () => {
     for (const defaultVariant of [undefined, null, '', 'unknown', 42]) {
         const tool = createBlock({}, { defaultVariant })
         assert.equal(tool.save(tool.render()).code, 'note')
+    }
+})
+
+const homework = { code: 'homework', title: 'Homework', icon: '📚', accent: '#6240ab', surface: '#faf5ff' }
+
+test('adds valid custom variants once without replacing built-ins or changing another editor', () => {
+    const customVariants = [
+        null, { ...homework, code: 4 }, { ...homework, code: 'Bad value' },
+        { ...homework, code: 'note' }, { ...homework, title: ' ' }, { ...homework, icon: null },
+        homework, { ...homework, title: 'Duplicate' }, { code: 'extra_2-a', title: 'Bonus', icon: '⭐' },
+    ]
+    const tool = createBlock({}, { customVariants, icons: { note: '📝', tip: ' ' }, variants: ['missing'] })
+    const menu = tool.renderSettings()
+    assert.equal(menu.length, 7)
+    assert.equal(menu[0].title, 'Заметка')
+    assert.equal(menu[0].icon, '📝')
+    assert.match(menu[1].icon, /^<svg/)
+    assert.deepEqual(menu.slice(5).map((item) => item.title), ['Homework', 'Bonus'])
+    assert.equal(tool.render().querySelector('span').textContent, '📝')
+    const plain = createBlock({}, { customVariants: 'invalid' })
+    assert.equal(plain.renderSettings().length, 5)
+    assert.ok(plain.render().querySelector('svg'))
+})
+
+test('uses custom menu order, defaults and translations for new and converted blocks', () => {
+    const options = {
+        customVariants: [homework], variants: ['tip', 'homework', 'homework'], defaultVariant: 'homework',
+        translations: { Homework: 'Задание' },
+    }
+    const tool = createBlock({}, options)
+    assert.deepEqual(tool.renderSettings().map((item) => item.name), ['colored-info-tip', 'colored-info-homework'])
+    assert.equal(tool.renderSettings()[1].isActive(), true)
+    assert.equal(tool.renderSettings()[1].title, 'Задание')
+    assert.equal(tool.render().querySelector('textarea').placeholder, 'Задание')
+    assert.deepEqual(tool.save(tool.render()), { id: 'editor-block-id', code: 'homework', text: '' })
+    assert.deepEqual(CalloutBlock.conversionConfig.import('<b>Read</b>', options), { code: 'homework', text: '<b>Read</b>' })
+    const restricted = createBlock({}, { ...options, variants: ['tip'] })
+    assert.equal(restricted.save(restricted.render()).code, 'tip')
+})
+
+test('escapes menu markup and renders configured icons and labels as text', () => {
+    const label = 'A & <b>B</b>'
+    const icon = '<i>icon</i>'
+    const tool = createBlock({}, {
+        customVariants: [{ ...homework, title: label, icon, accent: 'invalid', surface: 'red' }],
+        icons: { note: icon }, defaultVariant: 'homework',
+    })
+    const block = tool.render()
+    const menu = tool.renderSettings()
+    assert.equal(menu[0].icon, '&lt;i&gt;icon&lt;/i&gt;')
+    assert.equal(menu[5].icon, menu[0].icon)
+    assert.equal(menu[5].title, 'A &amp; &lt;b&gt;B&lt;/b&gt;')
+    assert.equal(block.querySelector('span').textContent, icon)
+    assert.equal(block.querySelector('textarea').placeholder, label)
+    assert.equal(block.querySelector('i, b'), null)
+    assert.doesNotMatch(block.style.getPropertyValue('--accent'), /invalid/)
+    assert.match(block.style.getPropertyValue('--surface'), /red/)
+})
+
+test('keeps saved custom variants outside the menu and falls back to Note without their definition', () => {
+    const data = { id: 'saved', code: 'homework', title: 'Chapter 1', text: '<b>Read</b><br>Today' }
+    for (const readOnly of [false, true]) {
+        const tool = createBlock(data, { readOnly, customVariants: [homework], variants: ['warning'] })
+        assert.deepEqual(tool.save(tool.render()), data)
+        assert.equal(tool.render().querySelector('span').textContent, '📚')
+        const fallback = createBlock(data, { readOnly, variants: ['warning'] })
+        assert.deepEqual(fallback.save(fallback.render()), { ...data, code: 'note' })
+        assert.ok(fallback.render().querySelector('svg'))
     }
 })
 
@@ -399,6 +467,65 @@ test('allows line breaks and saves them in the callout body', () => {
 
     assert.equal(CalloutBlock.enableLineBreaks, true)
     assert.equal(tool.save(block).text, 'First line<div>Second line<br>Third line</div>')
+})
+
+test('keeps ordinary Callouts expanded even if only defaultCollapsed is enabled', () => {
+    for (const readOnly of [false, true]) {
+        for (const config of [{}, { defaultCollapsed: true }, { collapsible: false, defaultCollapsed: true }]) {
+            const block = createBlock({ text: 'Visible' }, { readOnly, ...config }).render()
+            assert.equal(block.querySelector('button, [hidden]'), null)
+            assert.equal(block.lastChild.textContent, 'Visible')
+        }
+    }
+})
+
+test('applies the initial state per block and never saves it with the content', () => {
+    const data = { id: 'legacy', code: 'warning', title: 'Details', text: '<b>One</b><br><i>Two</i>' }
+    for (const readOnly of [false, true]) {
+        for (const defaultCollapsed of [false, true]) {
+            const config = { collapsible: true, defaultCollapsed, readOnly }
+            const tool = createBlock(data, config)
+            const block = tool.render()
+            const button = block.querySelector('button')
+            const body = block.lastChild
+            assert.equal(button.type, 'button')
+            assert.ok(body.id)
+            assert.equal(button.getAttribute('aria-controls'), body.id)
+            assert.equal(body.hidden, defaultCollapsed)
+            assert.equal(button.getAttribute('aria-expanded'), String(!defaultCollapsed))
+            button.click()
+            assert.equal(body.hidden, !defaultCollapsed)
+            assert.equal(button.getAttribute('aria-expanded'), String(defaultCollapsed))
+            assert.deepEqual(tool.save(block), data)
+            const restored = createBlock(tool.save(block), config).render()
+            assert.equal(restored.lastChild.hidden, defaultCollapsed)
+            assert.notEqual(restored.lastChild.id, body.id)
+        }
+    }
+})
+
+test('keeps a collapsed custom variant editable and returns focus from its link to the toggle', () => {
+    const text = '<a href="/guide">Guide</a>'
+    const tool = createBlock({ code: 'homework', text }, { collapsible: true, customVariants: [homework] })
+    const block = tool.render()
+    document.body.append(block)
+    try {
+        const button = block.querySelector('button')
+        const title = block.querySelector('textarea')
+        block.querySelector('a').focus()
+        button.click()
+        assert.equal(document.activeElement, button)
+        title.value = 'Reading'
+        assert.deepEqual(tool.save(block), { id: 'editor-block-id', code: 'homework', title: 'Reading', text })
+        tool.selectedBlock('tip')
+        assert.equal(block.lastChild.hidden, true)
+        assert.equal(tool.save(block).code, 'tip')
+        button.click()
+        assert.equal(block.lastChild.hidden, false)
+        assert.equal(block.querySelector('a').textContent, 'Guide')
+    } finally {
+        block.remove()
+    }
 })
 
 test('renders a stored title and body as read-only and prevents variant changes', () => {

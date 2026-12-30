@@ -38,7 +38,7 @@ try {
     const editorJs = `@editorjs/editorjs@${manifest.devDependencies['@editorjs/editorjs']}`
     const source = fromRegistry ? `${manifest.name}@${manifest.version}` : archive
     const options = fromRegistry ? ['--prefer-online', '--package-lock=true'] : []
-    runNode([npm, 'install', '--ignore-scripts', '--no-audit', '--no-fund', ...options, editorJs, source], consumer)
+    runNode([npm, 'install', '--ignore-scripts', '--no-audit', '--no-fund', ...options, source], consumer)
     if (fromRegistry) {
         const lock = JSON.parse(readFileSync(join(consumer, 'package-lock.json'), 'utf8'))
         assert.equal(lock.packages[`node_modules/${manifest.name}`].integrity, expected, 'Installed npm archive differs from the release asset.')
@@ -55,12 +55,43 @@ try {
         'JavaScript export': installed.exports?.['.']?.import,
         'TypeScript declaration': installed.types,
         'TypeScript export': installed.exports?.['.']?.types,
+        'Node renderer': installed.exports?.['./renderer']?.import,
+        'Browser renderer': installed.exports?.['./renderer']?.browser,
+        'Renderer types': installed.exports?.['./renderer']?.types,
         'Stylesheet export': installed.exports?.['./style.css'],
     }
     for (const [label, path] of Object.entries(entries)) {
         assert(path && statSync(join(installedRoot, path), { throwIfNoEntry: false })?.isFile(), `Missing ${label}: ${path}`)
     }
 
+    // Standalone consumers must not need the Editor.js package or DOM typings.
+    const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc')
+    writeFileSync(join(consumer, 'renderer.mjs'), `
+import assert from 'node:assert/strict'
+import { renderCallout } from 'editorjs-callout/renderer'
+
+assert.throws(() => import.meta.resolve('@editorjs/editorjs'), { code: 'ERR_MODULE_NOT_FOUND' })
+const html = renderCallout({ code: 'tip', text: '<b>Saved</b><br>Text' }, { translations: { 'Совет': 'Tip' } })
+assert(html.includes('>Tip</h3>') && html.includes('<b>Saved</b><br>Text'))
+assert.equal(typeof window, 'undefined')
+assert.equal(typeof document, 'undefined')
+console.log('Verified standalone rendering without Editor.js or a DOM.')
+`)
+    runNode(['renderer.mjs'], consumer)
+    writeFileSync(join(consumer, 'renderer.ts'), `
+import { renderCallout, type CalloutBlockData, type RenderCalloutOptions } from 'editorjs-callout/renderer'
+
+const data: CalloutBlockData = { code: 'homework', text: 'Read this' }
+const options: RenderCalloutOptions = {
+    appearance: 'card', customVariants: [{ code: 'homework', title: 'Homework', icon: '📚' }],
+}
+const html: string = renderCallout(data, options)
+// @ts-expect-error Only the built-in layouts are supported.
+renderCallout(data, { appearance: 'unknown' })
+`)
+    runNode([tsc, '--noEmit', '--strict', '--target', 'ES2022', '--lib', 'ES2022', '--module', 'NodeNext', 'renderer.ts'], consumer)
+
+    runNode([npm, 'install', '--ignore-scripts', '--no-audit', '--no-fund', editorJs], consumer)
     writeFileSync(join(consumer, 'smoke.mjs'), `
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -74,26 +105,47 @@ assert(readFileSync(stylesheet, 'utf8').trim(), 'The exported stylesheet is empt
     runNode(['smoke.mjs'], consumer)
 
     writeFileSync(join(consumer, 'smoke.ts'), `
-import { CalloutBlock, type CalloutBlockConfig, type CalloutBlockData } from 'editorjs-callout'
+import { renderCallout } from 'editorjs-callout/renderer'
+import { CalloutBlock, type CalloutBlockConfig, type CalloutBlockData, type CalloutVariant } from 'editorjs-callout'
 
 const tool: typeof CalloutBlock = CalloutBlock
 const config: CalloutBlockConfig = {
     placeholder: 'Write a callout',
+    collapsible: true,
+    defaultCollapsed: false,
     appearance: 'card',
     defaultVariant: 'warning',
     variants: ['warning', 'tip'] as const,
 }
+const homework: CalloutVariant<'homework'> = {
+    code: 'homework', title: 'Homework', icon: '📚', accent: '#6240ab', surface: '#faf5ff',
+}
+const custom: CalloutBlockConfig<'homework'> = {
+    customVariants: [homework] as const,
+    icons: { tip: '💡' },
+    defaultVariant: 'homework',
+    variants: ['tip', 'homework'],
+}
+const convertedCustom: CalloutBlockData = CalloutBlock.conversionConfig.import('Paragraph', custom)
+// @ts-expect-error The configured union does not include this custom code.
+const typo: CalloutBlockConfig<'homework'> = { ...custom, defaultVariant: 'homwork' }
+// @ts-expect-error A custom variant needs a text icon.
+const missingIcon: CalloutBlockConfig = { customVariants: [{ code: 'new', title: 'New' }] }
+// @ts-expect-error Only built-in icons can be overridden here.
+const unknownIcon: CalloutBlockConfig = { icons: { other: 'x' } }
 // @ts-expect-error Only the built-in layouts are supported.
 const invalidAppearance: CalloutBlockConfig = { appearance: 'unknown' }
+// @ts-expect-error Collapse options are booleans.
+const invalidCollapse: CalloutBlockConfig = { defaultCollapsed: 'yes' }
 // @ts-expect-error Only the supported variant codes are valid defaults.
 const invalidConfig: CalloutBlockConfig = { defaultVariant: 'unknown' }
-// @ts-expect-error The settings menu accepts only built-in variant codes.
+// @ts-expect-error Without custom variants, only built-in codes are valid.
 const invalidMenu: CalloutBlockConfig = { variants: ['tip', 'unknown'] }
 const data: CalloutBlockData = { code: 'note', text: 'Installed from the archive' }
 const converted: CalloutBlockData = CalloutBlock.conversionConfig.import('Paragraph', config)
+const html: string = renderCallout(data, custom)
 const paragraph: string = CalloutBlock.conversionConfig.export(data)
 `)
-    const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc')
     for (const [module, resolution] of [['ESNext', 'Bundler'], ['NodeNext', 'NodeNext']]) {
         console.log(`Checking TypeScript declarations with ${module}/${resolution}`)
         runNode([

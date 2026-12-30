@@ -26,7 +26,7 @@ npm install @editorjs/editorjs@2.31.7 editorjs-callout@1.0.2
 
 ### Install from a GitHub tag
 
-Install [v1.0.2](https://github.com/webdevmurad/editorjs-callout/releases/tag/v1.0.2) from GitHub into an app that bundles ES modules and CSS. Editor.js is a peer dependency. The plugin installs DOMPurify as a runtime dependency.
+Install [v1.0.2](https://github.com/webdevmurad/editorjs-callout/releases/tag/v1.0.2) from GitHub into an app that bundles ES modules and CSS. Install the Editor.js peer dependency for editing. The package installs DOMPurify and parse5.
 
 ```sh
 npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v1.0.2
@@ -97,7 +97,7 @@ When building from the current source, set `defaultVariant` in the tool's `confi
 config: { placeholder: 'Write a callout…', defaultVariant: 'warning' },
 ```
 
-Choose `note`, `tip`, `warning`, `example`, or `prohibition`. With the full menu, a missing or invalid option defaults to `note`.
+Choose `note`, `tip`, `warning`, `example`, `prohibition` or a configured custom code. With the full menu, a missing or invalid option defaults to `note`.
 
 Editor.js passes `data: {}` for a new block. A completely empty object in a document is treated the same way. If the block has any saved fields, Callout uses its `data.code` and falls back to `note` when that code is missing or unknown.
 
@@ -113,8 +113,36 @@ config: {
 ```
 
 - The menu in this example offers Warning and Tip. New blocks start as Tip. If `defaultVariant` is missing, invalid, or outside the menu, new blocks use the first available choice (Warning here).
-- The menu ignores unknown codes and keeps only the first occurrence of each code. Omitting `variants`, passing a non-array, or providing no valid choices restores all five variants in their original order.
+- The menu ignores unknown codes and keeps only the first occurrence of each code. Omitting `variants`, passing a non-array, or providing no valid choices restores the five built-in variants followed by valid custom variants in configuration order.
 - A saved variant outside the menu keeps its appearance and code in editing and read-only modes. Saving preserves it until the user selects another variant.
+
+### Custom variants and icons
+
+In the current source, add `customVariants` to an editor's tool configuration. This example starts new blocks as Homework and replaces the built-in Note icon.
+
+```js
+config: {
+    customVariants: [
+        {
+            code: 'homework',
+            title: 'Homework',
+            icon: '📚',
+            accent: 'light-dark(#512080, #eacaff)',
+            surface: 'light-dark(#faf5ff, #302040)',
+        },
+        { code: 'success', title: 'Completed', icon: '✅' },
+    ],
+    icons: { note: '📝' },
+    variants: ['note', 'homework', 'success'],
+    defaultVariant: 'homework',
+},
+```
+
+- Each entry needs a stable `code` matching `^[a-z][a-z0-9_-]*$`, a nonblank `title` and a nonblank `icon`. Use plain text or emoji for icons. Labels and icons are displayed as text, including any HTML or SVG. Use the title as a translation key in `i18n.messages.tools.calloutBlock`.
+- Invalid entries and built-in code conflicts are ignored. The first valid entry for a code wins. Use `icons` to replace a built-in icon without changing its code or label. Blank or invalid overrides keep the original icon.
+- Optional `accent` and `surface` accept CSS colors in both layouts. The editor's CSS properties, such as `--editorjs-callout-homework-accent` and `--editorjs-callout-homework-surface`, take precedence. Missing or invalid colors use the layout defaults.
+- Only the code is saved for the variant. Supply the same definitions when reopening a document, including in read-only mode. Without a matching definition the block displays as Note and saves as `note`. The entered title and formatted text survive.
+- In TypeScript, import the types `CalloutVariant` and `CalloutBlockConfig` from `editorjs-callout`. Use `CalloutBlockConfig<'homework' | 'success'>` to check your custom codes in the definitions, menu and default. Without `customVariants` only built-in codes are accepted.
 
 ### Convert between paragraphs and Callouts
 
@@ -153,11 +181,37 @@ Editor.js 2.31.7 uses top-level sanitizer rules for conversions. Callout mirrors
 - Use the top-level block `id` with the Editor.js API. Inserting a copy with `editor.blocks.insert()` and the same `data` gives the copy a new block ID.
 - Callout preserves the legacy `data.id` on save. If it is missing, blank, `null`, or the string `"null"`, Callout uses the Editor.js block ID. Copies can share the same `data.id`.
 - Each Callout instance gets a unique HTML `id` for its wrapper. This DOM ID can change on reload and is never written to the saved JSON.
-- `data.code` is the stable variant key, independent of the displayed label. Use `note`, `tip`, `warning`, `example`, or `prohibition`. An empty or unknown code uses `note`.
+- `data.code` is the stable variant key, independent of the displayed label. Use a built-in or configured custom code. An empty or unknown code uses `note`.
 - `data.title` is an optional plain-text title. Omitting it or clearing the field restores the selected variant’s default title.
 - `data.text` is the formatted HTML body. The block sanitizes it when loading and saving, keeping supported formatting such as `<b>`.
 
 When loading HTML from `data.text`, Callout puts each list item on a separate line, including nested items in document order. Table rows start on separate lines, with ` · ` between cells. For example, two adjacent cells containing `12` and `34` become `12 · 34`. Saving keeps the line breaks and supported inline formatting and removes the list and table markup.
+
+### Render saved Callouts without Editor.js
+
+Use `editorjs-callout/renderer` in Node.js or in a browser. Install just `editorjs-callout` for a read-only site. Import `editorjs-callout/style.css` once in your client entry or include the stylesheet on the page. The same CSS variables and color schemes apply.
+
+This server-side example returns an HTML string containing only the Callouts from an Editor.js document.
+
+```js
+import { renderCallout } from 'editorjs-callout/renderer'
+
+export function renderArticle(saved) {
+    return saved.blocks
+        .filter((block) => block.type === 'calloutBlock')
+        .map((block) => renderCallout(block.data, {
+            appearance: 'card',
+            translations: { 'Совет': 'Tip', 'Homework': 'Assignment' },
+            customVariants: [{ code: 'homework', title: 'Homework', icon: '📚' }],
+        }))
+        .join('')
+}
+```
+
+- Pass the saved `block.data` object. The renderer reads `code`, an optional plain-text `title` and formatted `text`. It ignores `id` and emits no controls or DOM IDs. Unknown codes and missing data fall back to Note.
+- You can omit the second argument. Set `appearance` to `'minimal'` (default) or `'card'`. Reuse the editor's `customVariants` and `icons`. The `translations` dictionary uses the original labels as keys, just like Editor.js. A saved title takes precedence.
+- Titles, translations and supplied icons are escaped. The body keeps `b`, `strong`, `i`, `em`, `span`, `div`, `br` and `a`. Only link `href` values survive, for relative URLs, HTTP(S), `mailto`, `tel` and `sms`. Insert the result in an HTML body.
+- Import the types `CalloutBlockData`, `CalloutVariant` and `RenderCalloutOptions` from the same subpath. Node.js uses parse5 without browser globals. The browser build uses DOMPurify. The editor bundle does not include the renderer or parse5.
 
 ### Light and dark themes
 
@@ -172,6 +226,21 @@ config: { appearance: 'card', defaultVariant: 'tip' },
 ```
 
 Use `'minimal'` or omit `appearance` to restore Minimal. Invalid values also fall back to Minimal. The layout applies to all variants in this editor, including existing blocks and read-only views. It is independent of `defaultVariant` and `variants` and is never saved in the document.
+
+### Collapsible Callouts
+
+In Editor.js, add these options to the tool's `config` to start each Callout with its body hidden.
+
+```js
+config: { collapsible: true, defaultCollapsed: true },
+```
+
+- `collapsible` (boolean, default `false`) adds a separate button beside the title in editing and read-only modes. Without it, the body stays visible and `defaultCollapsed` is ignored.
+- `defaultCollapsed` (boolean, default `false`) sets the initial state. Each block opens and closes independently. Saving keeps the full content and omits the open or closed state. Reloading applies the configured default again.
+
+Click or tap the button, or focus it with Tab and press Enter or Space. The icon and title stay visible. Editing the title does not toggle the block. When the body is hidden, Enter in the title moves focus to the button.
+
+Translate `Expand callout` and `Collapse callout` in `i18n.messages.tools.calloutBlock`. The standalone HTML renderer always shows the full content without controls.
 
 ### Customize Callout styles
 
@@ -188,7 +257,7 @@ Set CSS custom properties on the editor container. They work with both layouts i
 
 Both layouts use `15px 16px` padding. Minimal rounds the corners along the stripe to `3px` and the opposite corners to `9px`. Card uses `15px` corners. The radius override applies to all four corners.
 
-Replace `tip` in the color properties with `note`, `tip`, `warning`, `example` or `prohibition`. The accent colors the icon, links and focus outline. In Minimal it also colors the title and stripe. In Card the title and border stay neutral. The surface sets the block background in either layout.
+Replace `tip` in the color properties with any built-in or configured custom code. The accent colors the icon, links and focus outline. In Minimal it also colors the title and stripe. In Card the title and border stay neutral. The surface sets the block background in either layout.
 
 Use a single color for both themes or `light-dark(light, dark)` to follow `color-scheme`. Omit a property to keep its default. Check text and link contrast in both themes.
 

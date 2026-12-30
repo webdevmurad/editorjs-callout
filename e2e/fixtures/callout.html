@@ -15,10 +15,24 @@
             const saved = sessionStorage.getItem('saved-callout')
             const params = new URLSearchParams(location.search)
             const russian = params.get('lang') === 'ru'
-            const callout = params.has('defaultVariant') || params.has('variants') || params.has('appearance')
+            const custom = params.has('custom') ? {
+                customVariants: [
+                    {
+                        code: 'homework', title: 'Read & review', icon: '📚',
+                        accent: 'light-dark(#512080, #eacaff)', surface: 'light-dark(#faf5ff, #302040)',
+                    },
+                    { code: 'success', title: 'Done <b>today</b>', icon: '✓' },
+                ],
+                icons: { note: '📝' },
+            } : undefined
+            const folding = params.has('collapsible') || params.has('defaultCollapsed')
+            const callout = folding || custom || params.has('defaultVariant') || params.has('variants') || params.has('appearance')
                 ? {
                     class: CalloutBlock,
                     config: {
+                        ...custom,
+                        collapsible: params.has('collapsible'),
+                        defaultCollapsed: params.has('defaultCollapsed'),
                         appearance: params.get('appearance') ?? undefined,
                         defaultVariant: params.get('defaultVariant') ?? undefined,
                         variants: params.get('variants')?.split(','),
@@ -26,7 +40,10 @@
                 }
                 : CalloutBlock
             const messages = russian
-                ? { 'Callout title': 'Заголовок Callout', 'Callout text': 'Текст Callout' }
+                ? {
+                    'Callout title': 'Заголовок Callout', 'Callout text': 'Текст Callout',
+                    'Expand callout': 'Развернуть блок', 'Collapse callout': 'Свернуть блок',
+                }
                 : { 'Совет': 'Tip' }
             document.documentElement.lang = russian ? 'ru' : 'en'
 

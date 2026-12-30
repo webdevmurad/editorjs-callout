@@ -1,39 +1,49 @@
 import type { API, BlockTool, BlockToolConstructorOptions, SanitizerConfig } from '@editorjs/editorjs'
-import DOMPurify, { type Config as DOMPurifyConfig } from 'dompurify'
+import DOMPurify from 'dompurify'
 
 import { calloutBlockIcon } from './assets/blockIcon'
-import { BLOCKS_SECTION } from './sections.js'
+import {
+    availableSections, escapeText, hasText, singleLineTitle, textSanitizerRules,
+    type CalloutBlockConfig, type CalloutBlockData, type Section,
+} from './shared.js'
+import { sanitizeBlockHtml, sanitizeText } from './sanitize.js'
 import styles from './callout-block.module.css'
 
 export const CALLOUT_BLOCK_TYPE = 'calloutBlock'
 
-export type CalloutBlockData = {
-    id?: string | null
-    code?: string | null
-    title?: string | null
-    text?: string
-}
+export type { CalloutBlockConfig, CalloutBlockData, CalloutVariant } from './shared.js'
 
-export type CalloutBlockConfig = {
-    placeholder?: string
-    appearance?: 'minimal' | 'card'
-    defaultVariant?: Section['code']
-    variants?: readonly Section['code'][]
-}
-
-type Section = (typeof BLOCKS_SECTION)[number]
-
-function menuSections(config?: CalloutBlockConfig): readonly Section[] {
+function menuSections(config?: CalloutBlockConfig, sections = availableSections(config)): readonly Section[] {
     const variants = Array.isArray(config?.variants)
         ? [...new Set(config.variants)]
-            .map((code) => BLOCKS_SECTION.find((section) => section.code === code))
+            .map((code) => sections.find((section) => section.code === code))
             .filter((section) => section !== undefined)
         : []
-    return variants.length ? variants : BLOCKS_SECTION
+    return variants.length ? variants : sections
 }
 
 function defaultSection(sections: readonly Section[], config?: CalloutBlockConfig): Section {
     return sections.find((section) => section.code === config?.defaultVariant) ?? sections[0]
+}
+
+function applySection(element: HTMLElement, section: Section): void {
+    element.setAttribute('id-code', section.code)
+    if (section.class) {
+        element.classList.add(section.class)
+        return
+    }
+
+    // Use the browser's color parser before putting a value in a CSS variable.
+    const style = document.createElement('span').style
+    for (const key of ['accent', 'surface'] as const) {
+        const color = section[key]
+        style.color = ''
+        if (hasText(color)) {
+            style.color = color
+        }
+        const fallback = style.color || `var(--default-${key})`
+        element.style.setProperty(`--${key}`, `var(--editorjs-callout-${section.code}-${key}, ${fallback})`)
+    }
 }
 
 let nextDomId = 1
@@ -46,94 +56,8 @@ function createDomId(): string {
     return id
 }
 
-function singleLineTitle(title: string): string {
-    return title.replace(/[\r\n]+/g, ' ')
-}
-
 function syncTitleLayout(heading: HTMLElement, input: HTMLTextAreaElement): void {
     heading.dataset.title = input.value || input.placeholder
-}
-
-function textSanitizerRules(): Record<string, Record<string, true>> {
-    return {
-        a: { href: true },
-        b: {},
-        br: {},
-        div: {},
-        em: {},
-        i: {},
-        span: {},
-        strong: {},
-    }
-}
-
-function textSanitizerOptions(): DOMPurifyConfig {
-    const rules = textSanitizerRules()
-
-    return {
-        ALLOWED_TAGS: Object.keys(rules),
-        ALLOWED_ATTR: [],
-        ADD_ATTR: (name, tag) => rules[tag]?.[name] === true,
-        ALLOW_ARIA_ATTR: false,
-        ALLOW_DATA_ATTR: false,
-    }
-}
-
-function adjacentContent(element: Element, direction: 'previousSibling' | 'nextSibling'): ChildNode | null {
-    let sibling = element[direction]
-    while (sibling?.nodeType === element.TEXT_NODE && /^[\t\n\f\r ]*$/.test(sibling.textContent ?? '')) {
-        sibling.remove()
-        sibling = element[direction]
-    }
-    return sibling
-}
-
-function flattenBlocks(fragment: DocumentFragment, selector: string): void {
-    const document = fragment.ownerDocument
-    // Process children before their containers so adjacent blocks share a single break.
-    for (const block of Array.from(fragment.querySelectorAll(selector)).reverse()) {
-        const previous = adjacentContent(block, 'previousSibling')
-        const next = adjacentContent(block, 'nextSibling')
-        if (block.matches('th, td')) {
-            if (previous) {
-                block.before(' · ')
-            }
-            block.replaceWith(...block.childNodes)
-            continue
-        }
-
-        if (previous && previous.nodeName !== 'BR') {
-            block.before(document.createElement('br'))
-        }
-        if (next && next.nodeName !== 'BR') {
-            block.after(document.createElement('br'))
-        }
-        if ((previous || next) && block.innerHTML.trim() === '<br>') {
-            block.remove()
-            continue
-        }
-        // The boundary above already supplies a break after this line.
-        if (next && block.lastChild?.nodeName === 'BR') {
-            block.lastChild.remove()
-        }
-        block.replaceWith(...block.childNodes)
-    }
-}
-
-const importedBlockTags = ['p', 'ul', 'ol', 'li', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td']
-const importedBlockSelector = importedBlockTags.join(',')
-
-function sanitizeBlockHtml(html: string, source: 'inline' | 'stored'): DocumentFragment | null {
-    const fragment = DOMPurify.sanitize(html, {
-        ...textSanitizerOptions(),
-        ADD_TAGS: importedBlockTags,
-        RETURN_DOM_FRAGMENT: true,
-    })
-    // Keep Editor.js div-based lines intact unless there are imported blocks to flatten.
-    if (fragment && (source === 'inline' || fragment.querySelector(importedBlockSelector))) {
-        flattenBlocks(fragment, `div,${importedBlockSelector}`)
-    }
-    return fragment
 }
 
 function sanitizeInlineHtml(html: string, document: Document): string {
@@ -145,10 +69,6 @@ function sanitizeInlineHtml(html: string, document: Document): string {
     const content = document.createElement('span')
     content.appendChild(fragment)
     return content.textContent?.trim() || content.querySelector('br') ? content.innerHTML : ''
-}
-
-function sanitizeText(text: string): string {
-    return DOMPurify.sanitize(text, textSanitizerOptions())
 }
 
 // Editor.js 2.31.7 cleans conversion strings with the target's top-level rules.
@@ -199,8 +119,10 @@ function exportParagraph(data: CalloutBlockData): string {
 export class CalloutBlock implements BlockTool {
     private readonly readOnly: boolean
     private readonly i18n: API['i18n']
+    private readonly toolbar?: API['toolbar']
     private readonly dataId: string
     private readonly initialTitle: string
+    private readonly sections: readonly Section[]
     private readonly menuSections: readonly Section[]
     private readonly element: HTMLDivElement
 
@@ -251,21 +173,22 @@ export class CalloutBlock implements BlockTool {
         this.initialTitle = typeof data?.title === 'string' ? singleLineTitle(data.title).trim() : ''
 
         if (!readOnly) {
+            this.toolbar = api.toolbar
             enableParagraphFormatting(api)
         }
-        this.menuSections = menuSections(config)
+        this.sections = availableSections(config)
+        this.menuSections = menuSections(config, this.sections)
 
         // Only new blocks (empty data in Editor.js) are limited to the menu choices.
         const isNew = Object.keys(data ?? {}).length === 0
         const section = isNew
             ? defaultSection(this.menuSections, config)
-            : this.getSelectedData(data?.code) ?? BLOCKS_SECTION[0]
+            : this.getSelectedData(data?.code) ?? this.sections[0]
         const legacyId = typeof data?.id === 'string' ? data.id.trim() : ''
         this.dataId = legacyId && legacyId !== 'null' ? legacyId : block.id
         const text = typeof data?.text === 'string' ? data.text : ''
-        const placeholder = readOnly ? undefined : this.i18n.t(config?.placeholder ?? '')
 
-        this.element = this.createBlock(section, text, placeholder)
+        this.element = this.createBlock(section, text, config)
         if (config?.appearance === 'card') {
             this.element.classList.add(styles.card)
         }
@@ -282,7 +205,7 @@ export class CalloutBlock implements BlockTool {
 
         return this.menuSections.map((section) => ({
             name: `colored-info-${section.code}`,
-            title: this.i18n.t(section.headerText),
+            title: escapeText(this.i18n.t(section.headerText)),
             icon: section.icon,
             isActive: () => this.element.getAttribute('id-code') === section.code,
             closeOnActivate: true,
@@ -323,31 +246,34 @@ export class CalloutBlock implements BlockTool {
         }
 
         this.removeClasses()
-        this.element.setAttribute('id-code', section.code)
-        this.element.classList.add(section.class)
+        applySection(this.element, section)
         icon.innerHTML = section.icon
         titleInput.placeholder = this.i18n.t(section.headerText)
         syncTitleLayout(heading, titleInput)
     }
 
     getSelectedData(code?: string | null): Section | undefined {
-        return BLOCKS_SECTION.find((section) => section.code === code)
+        return this.sections.find((section) => section.code === code)
     }
 
     removeClasses() {
-        BLOCKS_SECTION.forEach((section) => {
-            this.element.classList.remove(section.class)
-        })
+        const current = this.getSelectedData(this.element.getAttribute('id-code'))
+        if (current?.class) {
+            this.element.classList.remove(current.class)
+        } else {
+            this.element.style.removeProperty('--accent')
+            this.element.style.removeProperty('--surface')
+        }
     }
 
     private createBlock(
         section: Section,
         text: string,
-        placeholder?: string,
+        config?: CalloutBlockConfig,
     ): HTMLDivElement {
         const wrapper = document.createElement('div')
-        wrapper.classList.add(styles.ceColoredBlock, section.class)
-        wrapper.setAttribute('id-code', section.code)
+        wrapper.classList.add(styles.ceColoredBlock)
+        applySection(wrapper, section)
         wrapper.id = createDomId()
 
         const content = document.createElement('div')
@@ -357,11 +283,28 @@ export class CalloutBlock implements BlockTool {
         const icon = document.createElement('span')
         icon.classList.add(styles.ceColoredBlockIcon)
         icon.innerHTML = section.icon
-        header.append(icon, this.createTitle(this.i18n.t(section.headerText), content))
+        const body = document.createElement('div')
+        body.classList.add(styles.ceColoredBlockBody)
+        body.appendChild(content)
+
+        const toggle = config?.collapsible === true
+            ? this.createToggle(body, config.defaultCollapsed === true)
+            : undefined
+        header.append(icon, this.createTitle(this.i18n.t(section.headerText), content, toggle))
+        if (toggle) {
+            header.append(toggle)
+            // Editor.js skips buttons and can move the caret into the hidden body.
+            wrapper.addEventListener('keydown', (event) => {
+                if (event.key === 'Tab' || (event.target === toggle && !event.ctrlKey && !event.metaKey)) {
+                    event.stopPropagation()
+                }
+            })
+        }
 
         content.classList.add(styles.ceColoredBlockText)
         content.contentEditable = this.readOnly ? 'false' : 'true'
         if (!this.readOnly) {
+            content.dataset.placeholder = this.i18n.t(config?.placeholder ?? '')
             content.setAttribute('role', 'textbox')
             content.setAttribute('aria-multiline', 'true')
             content.setAttribute('aria-label', this.i18n.t('Callout text'))
@@ -400,25 +343,47 @@ export class CalloutBlock implements BlockTool {
                 }
             })
         }
-        if (placeholder !== undefined) {
-            content.dataset.placeholder = placeholder
-        }
 
         const fragment = sanitizeBlockHtml(text, 'stored')
         if (fragment) {
             content.appendChild(fragment)
         }
 
-        const body = document.createElement('div')
-        body.classList.add(styles.ceColoredBlockBody)
-        body.appendChild(content)
-
         wrapper.append(header, body)
 
         return wrapper
     }
 
-    private createTitle(defaultTitle: string, content: HTMLDivElement): HTMLHeadingElement {
+    private createToggle(body: HTMLDivElement, collapsed: boolean): HTMLButtonElement {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.classList.add(styles.toggle)
+        body.id = createDomId()
+        button.setAttribute('aria-controls', body.id)
+
+        const update = (hidden: boolean) => {
+            if (hidden && body.contains(body.ownerDocument.activeElement)) {
+                button.focus()
+            }
+            body.hidden = hidden
+            button.setAttribute('aria-expanded', String(!hidden))
+            button.setAttribute('aria-label', this.i18n.t(hidden ? 'Expand callout' : 'Collapse callout'))
+        }
+
+        update(collapsed)
+        button.addEventListener('click', () => {
+            // The floating Editor.js toolbar can cover the text after a resize on touch screens.
+            this.toolbar?.close()
+            update(!body.hidden)
+        })
+        return button
+    }
+
+    private createTitle(
+        defaultTitle: string,
+        content: HTMLDivElement,
+        toggle?: HTMLButtonElement,
+    ): HTMLHeadingElement {
         const heading = document.createElement('h3')
         heading.classList.add(styles.ceColoredBlockTitle)
 
@@ -454,6 +419,10 @@ export class CalloutBlock implements BlockTool {
             event.stopPropagation()
             if (!event.isComposing) {
                 event.preventDefault()
+                if (toggle?.getAttribute('aria-expanded') === 'false') {
+                    toggle.focus()
+                    return
+                }
                 content.focus()
                 // Firefox inserts a new line when the caret sits outside the final line's div.
                 let line = content

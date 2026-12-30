@@ -16,6 +16,11 @@
       "types": "./dist/callout-block.d.ts",
       "import": "./dist/callout-block.js"
     },
+    "./renderer": {
+      "types": "./dist/renderer.d.ts",
+      "browser": "./dist/renderer.browser.js",
+      "import": "./dist/renderer.js"
+    },
     "./style.css": "./dist/style.css"
   },
   "scripts": {
@@ -31,10 +36,14 @@
     "test:browser": "npm run build && playwright test"
   },
   "dependencies": {
-    "dompurify": "^3.5.1"
+    "dompurify": "^3.5.1",
+    "parse5": "^8.1.1"
   },
   "peerDependencies": {
     "@editorjs/editorjs": "^2.31.7"
+  },
+  "peerDependenciesMeta": {
+    "@editorjs/editorjs": { "optional": true }
   },
   "devDependencies": {
     "@editorjs/editorjs": "2.31.7",
