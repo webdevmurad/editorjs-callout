@@ -26,7 +26,7 @@ npm install @editorjs/editorjs@2.31.7 editorjs-callout@1.0.2
 
 ### Установка по тегу GitHub
 
-Установите [v1.0.2](https://github.com/webdevmurad/editorjs-callout/releases/tag/v1.0.2) с GitHub в приложение со сборкой ES-модулей и CSS. Для работы плагина нужен Editor.js. DOMPurify устанавливается вместе с плагином.
+Установите [v1.0.2](https://github.com/webdevmurad/editorjs-callout/releases/tag/v1.0.2) с GitHub в приложение со сборкой ES-модулей и CSS. Для редактирования нужен Editor.js. Вместе с плагином устанавливаются DOMPurify и parse5.
 
 ```sh
 npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v1.0.2
@@ -186,6 +186,32 @@ Callout очищает HTML в обоих направлениях. При ра�
 - `data.text` — форматированный HTML текста блока. При загрузке и сохранении Callout очищает его и сохраняет поддерживаемое форматирование, например `<b>`.
 
 При загрузке HTML из `data.text` Callout выводит каждый пункт списка с новой строки. Вложенные пункты идут в порядке следования в документе. Строки таблицы разделяются переносами, а ячейки — символом ` · ` с пробелами. Например, соседние ячейки со значениями `12` и `34` превращаются в `12 · 34`. После сохранения остаются переносы строк и поддерживаемое форматирование текста. Разметка списков и таблиц удаляется.
+
+### Вывод сохранённых блоков без Editor.js
+
+Импортируйте `editorjs-callout/renderer` на сервере или в браузере. Для сайта с режимом чтения достаточно установить `editorjs-callout`. Один раз импортируйте `editorjs-callout/style.css` в клиентской точке входа или подключите этот файл на странице. Действуют те же CSS-переменные и цветовые схемы.
+
+Серверный пример возвращает строку HTML только с блоками Callout из документа Editor.js.
+
+```js
+import { renderCallout } from 'editorjs-callout/renderer'
+
+export function renderArticle(saved) {
+    return saved.blocks
+        .filter((block) => block.type === 'calloutBlock')
+        .map((block) => renderCallout(block.data, {
+            appearance: 'card',
+            translations: { 'Заметка': 'На заметку', 'Homework': 'Домашнее задание' },
+            customVariants: [{ code: 'homework', title: 'Homework', icon: '📚' }],
+        }))
+        .join('')
+}
+```
+
+- Передайте объект `block.data`. Функция читает `code`, необязательный текстовый заголовок `title` и форматированный текст `text`. Она игнорирует `id` и не добавляет элементы управления или DOM-идентификаторы. Если данные отсутствуют или код неизвестен, используется «Заметка».
+- Второй аргумент можно пропустить. В `appearance` укажите `'minimal'` (по умолчанию) или `'card'`. Передайте те же `customVariants` и `icons`, что и в редакторе. Ключи словаря `translations` совпадают с исходными подписями в Editor.js. Сохранённый заголовок имеет приоритет.
+- Функция экранирует заголовки, переводы и переданные значки. В тексте сохраняются `b`, `strong`, `i`, `em`, `span`, `div`, `br` и `a`. Из атрибутов остаётся только `href` у ссылок с относительными адресами или протоколами HTTP(S), `mailto`, `tel` и `sms`. Вставляйте результат в тело HTML-страницы.
+- Типы `CalloutBlockData`, `CalloutVariant` и `RenderCalloutOptions` доступны из того же модуля. В Node.js для разбора HTML используется parse5 без глобальных объектов браузера, в браузере — DOMPurify. В сборку редактора рендерер и parse5 не попадают.
 
 ### Светлая и тёмная темы
 
