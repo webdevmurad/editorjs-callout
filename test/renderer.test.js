@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { JSDOM } from 'jsdom'
 import { renderCallout } from 'editorjs-callout/renderer'
+
+// Node 20.19 and 22.12 must finish importing parse5 before jsdom requires it.
+const { JSDOM } = await import('jsdom')
 
 function render(data, options) {
     return JSDOM.fragment(renderCallout(data, options)).firstElementChild
