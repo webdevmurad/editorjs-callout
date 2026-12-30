@@ -24,6 +24,8 @@ type VariantChoices<Code extends string> = {
 
 export type CalloutBlockConfig<Code extends string = string> = {
     placeholder?: string
+    collapsible?: boolean
+    defaultCollapsed?: boolean
     appearance?: 'minimal' | 'card'
     icons?: Partial<Record<BuiltInCode, string>>
 } & (

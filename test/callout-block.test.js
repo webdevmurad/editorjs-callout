@@ -469,6 +469,65 @@ test('allows line breaks and saves them in the callout body', () => {
     assert.equal(tool.save(block).text, 'First line<div>Second line<br>Third line</div>')
 })
 
+test('keeps ordinary Callouts expanded even if only defaultCollapsed is enabled', () => {
+    for (const readOnly of [false, true]) {
+        for (const config of [{}, { defaultCollapsed: true }, { collapsible: false, defaultCollapsed: true }]) {
+            const block = createBlock({ text: 'Visible' }, { readOnly, ...config }).render()
+            assert.equal(block.querySelector('button, [hidden]'), null)
+            assert.equal(block.lastChild.textContent, 'Visible')
+        }
+    }
+})
+
+test('applies the initial state per block and never saves it with the content', () => {
+    const data = { id: 'legacy', code: 'warning', title: 'Details', text: '<b>One</b><br><i>Two</i>' }
+    for (const readOnly of [false, true]) {
+        for (const defaultCollapsed of [false, true]) {
+            const config = { collapsible: true, defaultCollapsed, readOnly }
+            const tool = createBlock(data, config)
+            const block = tool.render()
+            const button = block.querySelector('button')
+            const body = block.lastChild
+            assert.equal(button.type, 'button')
+            assert.ok(body.id)
+            assert.equal(button.getAttribute('aria-controls'), body.id)
+            assert.equal(body.hidden, defaultCollapsed)
+            assert.equal(button.getAttribute('aria-expanded'), String(!defaultCollapsed))
+            button.click()
+            assert.equal(body.hidden, !defaultCollapsed)
+            assert.equal(button.getAttribute('aria-expanded'), String(defaultCollapsed))
+            assert.deepEqual(tool.save(block), data)
+            const restored = createBlock(tool.save(block), config).render()
+            assert.equal(restored.lastChild.hidden, defaultCollapsed)
+            assert.notEqual(restored.lastChild.id, body.id)
+        }
+    }
+})
+
+test('keeps a collapsed custom variant editable and returns focus from its link to the toggle', () => {
+    const text = '<a href="/guide">Guide</a>'
+    const tool = createBlock({ code: 'homework', text }, { collapsible: true, customVariants: [homework] })
+    const block = tool.render()
+    document.body.append(block)
+    try {
+        const button = block.querySelector('button')
+        const title = block.querySelector('textarea')
+        block.querySelector('a').focus()
+        button.click()
+        assert.equal(document.activeElement, button)
+        title.value = 'Reading'
+        assert.deepEqual(tool.save(block), { id: 'editor-block-id', code: 'homework', title: 'Reading', text })
+        tool.selectedBlock('tip')
+        assert.equal(block.lastChild.hidden, true)
+        assert.equal(tool.save(block).code, 'tip')
+        button.click()
+        assert.equal(block.lastChild.hidden, false)
+        assert.equal(block.querySelector('a').textContent, 'Guide')
+    } finally {
+        block.remove()
+    }
+})
+
 test('renders a stored title and body as read-only and prevents variant changes', () => {
     const tool = createBlock({
         code: 'warning',
