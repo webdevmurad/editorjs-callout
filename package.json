@@ -1,6 +1,6 @@
 {
   "name": "editorjs-callout",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "A customizable callout block for Editor.js",
   "license": "MIT",
   "type": "module",
