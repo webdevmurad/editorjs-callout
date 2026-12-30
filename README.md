@@ -21,25 +21,25 @@ Add notes, tips, warnings, examples, and prohibitions to Editor.js. Choose Minim
 ### Install from npm
 
 ```sh
-npm install @editorjs/editorjs@2.31.7 editorjs-callout@1.0.2
+npm install @editorjs/editorjs@2.31.7 editorjs-callout@1.1.0
 ```
 
 ### Install from a GitHub tag
 
-Install [v1.0.2](https://github.com/webdevmurad/editorjs-callout/releases/tag/v1.0.2) from GitHub into an app that bundles ES modules and CSS. Install the Editor.js peer dependency for editing. The package installs DOMPurify and parse5.
+Install [v1.1.0](https://github.com/webdevmurad/editorjs-callout/releases/tag/v1.1.0) from GitHub into an app that bundles ES modules and CSS. Install the Editor.js peer dependency for editing. The package installs DOMPurify and parse5.
 
 ```sh
-npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v1.0.2
+npm install @editorjs/editorjs@2.31.7 git+https://github.com/webdevmurad/editorjs-callout.git#v1.1.0
 ```
 
 The GitHub install builds the package from source. Use Node.js 20.19 or later on the 20.x line, 22.12 or later on the 22.x line, or Node.js 24 and later. The example below was tested with Editor.js 2.31.7.
 
 ### Install a built release archive
 
-Download the npm archive from the **Assets** section of the release into your project directory and run the command below there. [editorjs-callout-1.0.2.tgz](https://github.com/webdevmurad/editorjs-callout/releases/download/v1.0.2/editorjs-callout-1.0.2.tgz)
+Download the npm archive from the **Assets** section of the release into your project directory and run the command below there. [editorjs-callout-1.1.0.tgz](https://github.com/webdevmurad/editorjs-callout/releases/download/v1.1.0/editorjs-callout-1.1.0.tgz)
 
 ```sh
-npm install @editorjs/editorjs@2.31.7 ./editorjs-callout-1.0.2.tgz
+npm install @editorjs/editorjs@2.31.7 ./editorjs-callout-1.1.0.tgz
 ```
 
 The archive includes the built JavaScript, TypeScript declarations, and CSS. Import them as shown below.
