@@ -247,7 +247,7 @@ Run `npm test` to rebuild the package and run the automated tests.
 
 After `npm ci`, run `npm run check:size` on Node.js 24 to reproduce the bundle size check that runs on every push and pull request. It compares two Vite production builds of Editor.js, one with Callout and one without. Each JS and CSS file is compressed separately with gzip level 9. The added size, including DOMPurify, must stay within 18 KiB (18,432 bytes).
 
-GitHub Actions runs `npm ci` and `npm test` on Node.js 20.19.0, 22.12.0, 24.x, and 26.x. The package contents check and the separate Chromium, Firefox, and WebKit jobs run on Node.js 24.x.
+GitHub Actions runs the tests on Node.js 20.19.0, 22.12.0, 24.x, and 26.x. Each test job uses `npm ci --ignore-scripts` to skip `prepare` and builds the library once. The main Node.js 24 job reuses the same build for package verification, size measurement, and Node.js tests. Chromium, Firefox, and WebKit run in separate jobs on Node.js 24.
 
 To run the browser suite locally, install the Playwright browsers.
 
