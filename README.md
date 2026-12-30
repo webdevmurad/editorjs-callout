@@ -97,7 +97,7 @@ When building from the current source, set `defaultVariant` in the tool's `confi
 config: { placeholder: 'Write a callout…', defaultVariant: 'warning' },
 ```
 
-Choose `note`, `tip`, `warning`, `example`, or `prohibition`. With the full menu, a missing or invalid option defaults to `note`.
+Choose `note`, `tip`, `warning`, `example`, `prohibition` or a configured custom code. With the full menu, a missing or invalid option defaults to `note`.
 
 Editor.js passes `data: {}` for a new block. A completely empty object in a document is treated the same way. If the block has any saved fields, Callout uses its `data.code` and falls back to `note` when that code is missing or unknown.
 
@@ -113,8 +113,36 @@ config: {
 ```
 
 - The menu in this example offers Warning and Tip. New blocks start as Tip. If `defaultVariant` is missing, invalid, or outside the menu, new blocks use the first available choice (Warning here).
-- The menu ignores unknown codes and keeps only the first occurrence of each code. Omitting `variants`, passing a non-array, or providing no valid choices restores all five variants in their original order.
+- The menu ignores unknown codes and keeps only the first occurrence of each code. Omitting `variants`, passing a non-array, or providing no valid choices restores the five built-in variants followed by valid custom variants in configuration order.
 - A saved variant outside the menu keeps its appearance and code in editing and read-only modes. Saving preserves it until the user selects another variant.
+
+### Custom variants and icons
+
+In the current source, add `customVariants` to an editor's tool configuration. This example starts new blocks as Homework and replaces the built-in Note icon.
+
+```js
+config: {
+    customVariants: [
+        {
+            code: 'homework',
+            title: 'Homework',
+            icon: '📚',
+            accent: 'light-dark(#512080, #eacaff)',
+            surface: 'light-dark(#faf5ff, #302040)',
+        },
+        { code: 'success', title: 'Completed', icon: '✅' },
+    ],
+    icons: { note: '📝' },
+    variants: ['note', 'homework', 'success'],
+    defaultVariant: 'homework',
+},
+```
+
+- Each entry needs a stable `code` matching `^[a-z][a-z0-9_-]*$`, a nonblank `title` and a nonblank `icon`. Use plain text or emoji for icons. Labels and icons are displayed as text, including any HTML or SVG. Use the title as a translation key in `i18n.messages.tools.calloutBlock`.
+- Invalid entries and built-in code conflicts are ignored. The first valid entry for a code wins. Use `icons` to replace a built-in icon without changing its code or label. Blank or invalid overrides keep the original icon.
+- Optional `accent` and `surface` accept CSS colors in both layouts. The editor's CSS properties, such as `--editorjs-callout-homework-accent` and `--editorjs-callout-homework-surface`, take precedence. Missing or invalid colors use the layout defaults.
+- Only the code is saved for the variant. Supply the same definitions when reopening a document, including in read-only mode. Without a matching definition the block displays as Note and saves as `note`. The entered title and formatted text survive.
+- In TypeScript, import the types `CalloutVariant` and `CalloutBlockConfig` from `editorjs-callout`. Use `CalloutBlockConfig<'homework' | 'success'>` to check your custom codes in the definitions, menu and default. Without `customVariants` only built-in codes are accepted.
 
 ### Convert between paragraphs and Callouts
 
@@ -153,7 +181,7 @@ Editor.js 2.31.7 uses top-level sanitizer rules for conversions. Callout mirrors
 - Use the top-level block `id` with the Editor.js API. Inserting a copy with `editor.blocks.insert()` and the same `data` gives the copy a new block ID.
 - Callout preserves the legacy `data.id` on save. If it is missing, blank, `null`, or the string `"null"`, Callout uses the Editor.js block ID. Copies can share the same `data.id`.
 - Each Callout instance gets a unique HTML `id` for its wrapper. This DOM ID can change on reload and is never written to the saved JSON.
-- `data.code` is the stable variant key, independent of the displayed label. Use `note`, `tip`, `warning`, `example`, or `prohibition`. An empty or unknown code uses `note`.
+- `data.code` is the stable variant key, independent of the displayed label. Use a built-in or configured custom code. An empty or unknown code uses `note`.
 - `data.title` is an optional plain-text title. Omitting it or clearing the field restores the selected variant’s default title.
 - `data.text` is the formatted HTML body. The block sanitizes it when loading and saving, keeping supported formatting such as `<b>`.
 
@@ -188,7 +216,7 @@ Set CSS custom properties on the editor container. They work with both layouts i
 
 Both layouts use `15px 16px` padding. Minimal rounds the corners along the stripe to `3px` and the opposite corners to `9px`. Card uses `15px` corners. The radius override applies to all four corners.
 
-Replace `tip` in the color properties with `note`, `tip`, `warning`, `example` or `prohibition`. The accent colors the icon, links and focus outline. In Minimal it also colors the title and stripe. In Card the title and border stay neutral. The surface sets the block background in either layout.
+Replace `tip` in the color properties with any built-in or configured custom code. The accent colors the icon, links and focus outline. In Minimal it also colors the title and stripe. In Card the title and border stay neutral. The surface sets the block background in either layout.
 
 Use a single color for both themes or `light-dark(light, dark)` to follow `color-scheme`. Omit a property to keep its default. Check text and link contrast in both themes.
 

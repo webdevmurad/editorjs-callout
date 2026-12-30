@@ -14,26 +14,107 @@ export type CalloutBlockData = {
     text?: string
 }
 
-export type CalloutBlockConfig = {
-    placeholder?: string
-    appearance?: 'minimal' | 'card'
-    defaultVariant?: Section['code']
-    variants?: readonly Section['code'][]
+type BuiltInCode = (typeof BLOCKS_SECTION)[number]['code']
+
+export type CalloutVariant<Code extends string = string> = {
+    code: Code
+    title: string
+    icon: string
+    accent?: string
+    surface?: string
 }
 
-type Section = (typeof BLOCKS_SECTION)[number]
+type VariantChoices<Code extends string> = {
+    defaultVariant?: BuiltInCode | Code
+    variants?: readonly (BuiltInCode | Code)[]
+}
 
-function menuSections(config?: CalloutBlockConfig): readonly Section[] {
+export type CalloutBlockConfig<Code extends string = string> = {
+    placeholder?: string
+    appearance?: 'minimal' | 'card'
+    icons?: Partial<Record<BuiltInCode, string>>
+} & (
+    | (VariantChoices<never> & { customVariants?: undefined })
+    | (VariantChoices<Code> & { customVariants: readonly CalloutVariant<Code>[] })
+)
+
+type Section = {
+    code: string
+    headerText: string
+    icon: string
+    class?: string
+    accent?: string
+    surface?: string
+}
+
+// Editor.js inserts both menu titles and icons as HTML. Only bundled icons contain markup.
+function escapeText(text: string): string {
+    return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
+
+function hasText(value: unknown): value is string {
+    return typeof value === 'string' && value.trim() !== ''
+}
+
+function availableSections(config?: CalloutBlockConfig): readonly Section[] {
+    if (!config?.icons && !config?.customVariants) {
+        return BLOCKS_SECTION
+    }
+
+    const sections: Section[] = BLOCKS_SECTION.map((section) => {
+        const icon = config.icons?.[section.code]
+        return hasText(icon) ? { ...section, icon: escapeText(icon.trim()) } : section
+    })
+    if (Array.isArray(config.customVariants)) {
+        for (const variant of config.customVariants) {
+            if (!hasText(variant?.code) || !/^[a-z][a-z0-9_-]*$/.test(variant.code) ||
+                !hasText(variant.title) || !hasText(variant.icon) ||
+                sections.some((section) => section.code === variant.code)) {
+                continue
+            }
+            sections.push({
+                code: variant.code,
+                headerText: variant.title.trim(),
+                icon: escapeText(variant.icon.trim()),
+                accent: variant.accent,
+                surface: variant.surface,
+            })
+        }
+    }
+    return sections
+}
+
+function menuSections(config?: CalloutBlockConfig, sections = availableSections(config)): readonly Section[] {
     const variants = Array.isArray(config?.variants)
         ? [...new Set(config.variants)]
-            .map((code) => BLOCKS_SECTION.find((section) => section.code === code))
+            .map((code) => sections.find((section) => section.code === code))
             .filter((section) => section !== undefined)
         : []
-    return variants.length ? variants : BLOCKS_SECTION
+    return variants.length ? variants : sections
 }
 
 function defaultSection(sections: readonly Section[], config?: CalloutBlockConfig): Section {
     return sections.find((section) => section.code === config?.defaultVariant) ?? sections[0]
+}
+
+function applySection(element: HTMLElement, section: Section): void {
+    element.setAttribute('id-code', section.code)
+    if (section.class) {
+        element.classList.add(section.class)
+        return
+    }
+
+    // Use the browser's color parser before putting a value in a CSS variable.
+    const style = document.createElement('span').style
+    for (const key of ['accent', 'surface'] as const) {
+        const color = section[key]
+        style.color = ''
+        if (hasText(color)) {
+            style.color = color
+        }
+        const fallback = style.color || `var(--default-${key})`
+        element.style.setProperty(`--${key}`, `var(--editorjs-callout-${section.code}-${key}, ${fallback})`)
+    }
 }
 
 let nextDomId = 1
@@ -201,6 +282,7 @@ export class CalloutBlock implements BlockTool {
     private readonly i18n: API['i18n']
     private readonly dataId: string
     private readonly initialTitle: string
+    private readonly sections: readonly Section[]
     private readonly menuSections: readonly Section[]
     private readonly element: HTMLDivElement
 
@@ -253,13 +335,14 @@ export class CalloutBlock implements BlockTool {
         if (!readOnly) {
             enableParagraphFormatting(api)
         }
-        this.menuSections = menuSections(config)
+        this.sections = availableSections(config)
+        this.menuSections = menuSections(config, this.sections)
 
         // Only new blocks (empty data in Editor.js) are limited to the menu choices.
         const isNew = Object.keys(data ?? {}).length === 0
         const section = isNew
             ? defaultSection(this.menuSections, config)
-            : this.getSelectedData(data?.code) ?? BLOCKS_SECTION[0]
+            : this.getSelectedData(data?.code) ?? this.sections[0]
         const legacyId = typeof data?.id === 'string' ? data.id.trim() : ''
         this.dataId = legacyId && legacyId !== 'null' ? legacyId : block.id
         const text = typeof data?.text === 'string' ? data.text : ''
@@ -282,7 +365,7 @@ export class CalloutBlock implements BlockTool {
 
         return this.menuSections.map((section) => ({
             name: `colored-info-${section.code}`,
-            title: this.i18n.t(section.headerText),
+            title: escapeText(this.i18n.t(section.headerText)),
             icon: section.icon,
             isActive: () => this.element.getAttribute('id-code') === section.code,
             closeOnActivate: true,
@@ -323,21 +406,24 @@ export class CalloutBlock implements BlockTool {
         }
 
         this.removeClasses()
-        this.element.setAttribute('id-code', section.code)
-        this.element.classList.add(section.class)
+        applySection(this.element, section)
         icon.innerHTML = section.icon
         titleInput.placeholder = this.i18n.t(section.headerText)
         syncTitleLayout(heading, titleInput)
     }
 
     getSelectedData(code?: string | null): Section | undefined {
-        return BLOCKS_SECTION.find((section) => section.code === code)
+        return this.sections.find((section) => section.code === code)
     }
 
     removeClasses() {
-        BLOCKS_SECTION.forEach((section) => {
-            this.element.classList.remove(section.class)
-        })
+        const current = this.getSelectedData(this.element.getAttribute('id-code'))
+        if (current?.class) {
+            this.element.classList.remove(current.class)
+        } else {
+            this.element.style.removeProperty('--accent')
+            this.element.style.removeProperty('--surface')
+        }
     }
 
     private createBlock(
@@ -346,8 +432,8 @@ export class CalloutBlock implements BlockTool {
         placeholder?: string,
     ): HTMLDivElement {
         const wrapper = document.createElement('div')
-        wrapper.classList.add(styles.ceColoredBlock, section.class)
-        wrapper.setAttribute('id-code', section.code)
+        wrapper.classList.add(styles.ceColoredBlock)
+        applySection(wrapper, section)
         wrapper.id = createDomId()
 
         const content = document.createElement('div')

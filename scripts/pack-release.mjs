@@ -74,7 +74,7 @@ assert(readFileSync(stylesheet, 'utf8').trim(), 'The exported stylesheet is empt
     runNode(['smoke.mjs'], consumer)
 
     writeFileSync(join(consumer, 'smoke.ts'), `
-import { CalloutBlock, type CalloutBlockConfig, type CalloutBlockData } from 'editorjs-callout'
+import { CalloutBlock, type CalloutBlockConfig, type CalloutBlockData, type CalloutVariant } from 'editorjs-callout'
 
 const tool: typeof CalloutBlock = CalloutBlock
 const config: CalloutBlockConfig = {
@@ -83,11 +83,27 @@ const config: CalloutBlockConfig = {
     defaultVariant: 'warning',
     variants: ['warning', 'tip'] as const,
 }
+const homework: CalloutVariant<'homework'> = {
+    code: 'homework', title: 'Homework', icon: '📚', accent: '#6240ab', surface: '#faf5ff',
+}
+const custom: CalloutBlockConfig<'homework'> = {
+    customVariants: [homework] as const,
+    icons: { tip: '💡' },
+    defaultVariant: 'homework',
+    variants: ['tip', 'homework'],
+}
+const convertedCustom: CalloutBlockData = CalloutBlock.conversionConfig.import('Paragraph', custom)
+// @ts-expect-error The configured union does not include this custom code.
+const typo: CalloutBlockConfig<'homework'> = { ...custom, defaultVariant: 'homwork' }
+// @ts-expect-error A custom variant needs a text icon.
+const missingIcon: CalloutBlockConfig = { customVariants: [{ code: 'new', title: 'New' }] }
+// @ts-expect-error Only built-in icons can be overridden here.
+const unknownIcon: CalloutBlockConfig = { icons: { other: 'x' } }
 // @ts-expect-error Only the built-in layouts are supported.
 const invalidAppearance: CalloutBlockConfig = { appearance: 'unknown' }
 // @ts-expect-error Only the supported variant codes are valid defaults.
 const invalidConfig: CalloutBlockConfig = { defaultVariant: 'unknown' }
-// @ts-expect-error The settings menu accepts only built-in variant codes.
+// @ts-expect-error Without custom variants, only built-in codes are valid.
 const invalidMenu: CalloutBlockConfig = { variants: ['tip', 'unknown'] }
 const data: CalloutBlockData = { code: 'note', text: 'Installed from the archive' }
 const converted: CalloutBlockData = CalloutBlock.conversionConfig.import('Paragraph', config)
