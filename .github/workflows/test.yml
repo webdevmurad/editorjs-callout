@@ -18,12 +18,13 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
-      - name: Check Callout bundle size
-        run: npm run check:size
-      - name: Verify package contents
+      # Skip prepare in each job. The first npm script builds the library and declarations.
+      - run: npm ci --ignore-scripts
+      - name: Build Callout and verify package contents
         run: npm run pack:release -- "$RUNNER_TEMP"
-      - run: npm test
+      - name: Check Callout bundle size
+        run: node scripts/size/check.mjs
+      - run: node --test
 
   node-compatibility:
     runs-on: ubuntu-latest
@@ -39,7 +40,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm test
 
   browser-tests:
@@ -58,6 +59,6 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps --only-shell "$PLAYWRIGHT_PROJECT"
       - run: npm run test:browser -- --project="$PLAYWRIGHT_PROJECT"

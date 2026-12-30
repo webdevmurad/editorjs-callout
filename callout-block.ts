@@ -2,7 +2,7 @@ import type { API, BlockTool, BlockToolConstructorOptions, SanitizerConfig } fro
 import DOMPurify, { type Config as DOMPurifyConfig } from 'dompurify'
 
 import { calloutBlockIcon } from './assets/blockIcon'
-import { BLOCKS_SECTION } from './sections'
+import { BLOCKS_SECTION } from './sections.js'
 import styles from './callout-block.module.css'
 
 export const CALLOUT_BLOCK_TYPE = 'calloutBlock'
@@ -120,18 +120,18 @@ function flattenBlocks(fragment: DocumentFragment, selector: string): void {
     }
 }
 
+const importedBlockTags = ['p', 'ul', 'ol', 'li', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td']
+const importedBlockSelector = importedBlockTags.join(',')
+
 function sanitizeBlockHtml(html: string, source: 'inline' | 'stored'): DocumentFragment | null {
-    const blockTags = source === 'inline'
-        ? ['div', 'p', 'ul', 'ol', 'li', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td']
-        : ['div', 'p']
     const fragment = DOMPurify.sanitize(html, {
         ...textSanitizerOptions(),
-        ADD_TAGS: blockTags,
+        ADD_TAGS: importedBlockTags,
         RETURN_DOM_FRAGMENT: true,
     })
-    // Leave existing Editor.js line markup intact when no stored paragraphs need converting.
-    if (fragment && (source === 'inline' || fragment.querySelector('p'))) {
-        flattenBlocks(fragment, blockTags.join(','))
+    // Keep Editor.js div-based lines intact unless there are imported blocks to flatten.
+    if (fragment && (source === 'inline' || fragment.querySelector(importedBlockSelector))) {
+        flattenBlocks(fragment, `div,${importedBlockSelector}`)
     }
     return fragment
 }

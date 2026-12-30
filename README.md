@@ -157,6 +157,8 @@ Editor.js 2.31.7 uses top-level sanitizer rules for conversions. Callout mirrors
 - `data.title` is an optional plain-text title. Omitting it or clearing the field restores the selected variant’s default title.
 - `data.text` is the formatted HTML body. The block sanitizes it when loading and saving, keeping supported formatting such as `<b>`.
 
+When loading HTML from `data.text`, Callout puts each list item on a separate line, including nested items in document order. Table rows start on separate lines, with ` · ` between cells. For example, two adjacent cells containing `12` and `34` become `12 · 34`. Saving keeps the line breaks and supported inline formatting and removes the list and table markup.
+
 ### Light and dark themes
 
 When building from the current source, Callout follows the editor container’s CSS `color-scheme`. Set `color-scheme: dark` on the container or an ancestor for a dark theme, or `color-scheme: light dark` to follow the system preference.
@@ -245,7 +247,7 @@ Run `npm test` to rebuild the package and run the automated tests.
 
 After `npm ci`, run `npm run check:size` on Node.js 24 to reproduce the bundle size check that runs on every push and pull request. It compares two Vite production builds of Editor.js, one with Callout and one without. Each JS and CSS file is compressed separately with gzip level 9. The added size, including DOMPurify, must stay within 18 KiB (18,432 bytes).
 
-GitHub Actions runs `npm ci` and `npm test` on Node.js 20.19.0, 22.12.0, 24.x, and 26.x. The package contents check and the separate Chromium, Firefox, and WebKit jobs run on Node.js 24.x.
+GitHub Actions runs the tests on Node.js 20.19.0, 22.12.0, 24.x, and 26.x. Each test job uses `npm ci --ignore-scripts` to skip `prepare` and builds the library once. The main Node.js 24 job reuses the same build for package verification, size measurement, and Node.js tests. Chromium, Firefox, and WebKit run in separate jobs on Node.js 24.
 
 To run the browser suite locally, install the Playwright browsers.
 
@@ -283,6 +285,8 @@ node -e "console.log('sha512-'+require('node:crypto').createHash('sha512').updat
 Within two days before the first automated publication, configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) in the package settings. Choose GitHub Actions, owner `webdevmurad`, repository `editorjs-callout`, workflow `release.yml`, environment `npm` and allow `npm publish`. A new connection expires after two days without a successful publication. The GitHub-hosted runner uses Node.js 24 and npm 11.5.1 or later with OIDC. No npm secret is needed.
 
 The workflow publishes the verified GitHub asset. An existing version must have the same SHA-512 integrity or the job fails. Both new and existing versions are installed from npm with Editor.js in a clean project to check integrity, version, JavaScript, CSS and TypeScript declarations. After the first successful OIDC publication, require 2FA and disallow token publishing in npm settings.
+
+The `verify-npm` job waits up to five minutes for the exact release version to appear in the public registry, including time spent on requests. If it times out, re-run only the failed `verify-npm` job once the version is available. Do not publish again. An archive integrity mismatch stops verification immediately.
 
 ## Sync `dev` after a release
 

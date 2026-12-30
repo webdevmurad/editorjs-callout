@@ -98,16 +98,13 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts
-      - name: Install from npm and verify the published package
+      - name: Wait for the release version on npm
         env:
           ARCHIVE_INTEGRITY: ${{ needs.upload-package.outputs.integrity }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: node scripts/wait-for-npm.mjs
+      - name: Install from npm and verify the published package
+        env:
+          ARCHIVE_INTEGRITY: ${{ needs.upload-package.outputs.integrity }}
           NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
-        run: |
-          for attempt in {1..12}; do
-            if npm view "editorjs-callout@${RELEASE_TAG#v}" version --prefer-online --fetch-retries=0; then
-              break
-            fi
-            sleep 5
-          done
-          npm run verify:npm -- "$ARCHIVE_INTEGRITY"
+        run: npm run verify:npm -- "$ARCHIVE_INTEGRITY"
