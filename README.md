@@ -227,6 +227,21 @@ config: { appearance: 'card', defaultVariant: 'tip' },
 
 Use `'minimal'` or omit `appearance` to restore Minimal. Invalid values also fall back to Minimal. The layout applies to all variants in this editor, including existing blocks and read-only views. It is independent of `defaultVariant` and `variants` and is never saved in the document.
 
+### Collapsible Callouts
+
+In Editor.js, add these options to the tool's `config` to start each Callout with its body hidden.
+
+```js
+config: { collapsible: true, defaultCollapsed: true },
+```
+
+- `collapsible` (boolean, default `false`) adds a separate button beside the title in editing and read-only modes. Without it, the body stays visible and `defaultCollapsed` is ignored.
+- `defaultCollapsed` (boolean, default `false`) sets the initial state. Each block opens and closes independently. Saving keeps the full content and omits the open or closed state. Reloading applies the configured default again.
+
+Click or tap the button, or focus it with Tab and press Enter or Space. The icon and title stay visible. Editing the title does not toggle the block. When the body is hidden, Enter in the title moves focus to the button.
+
+Translate `Expand callout` and `Collapse callout` in `i18n.messages.tools.calloutBlock`. The standalone HTML renderer always shows the full content without controls.
+
 ### Customize Callout styles
 
 Set CSS custom properties on the editor container. They work with both layouts in editing and read-only modes. Other editors keep their own styles.

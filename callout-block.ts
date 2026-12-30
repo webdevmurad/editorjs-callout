@@ -119,6 +119,7 @@ function exportParagraph(data: CalloutBlockData): string {
 export class CalloutBlock implements BlockTool {
     private readonly readOnly: boolean
     private readonly i18n: API['i18n']
+    private readonly toolbar?: API['toolbar']
     private readonly dataId: string
     private readonly initialTitle: string
     private readonly sections: readonly Section[]
@@ -172,6 +173,7 @@ export class CalloutBlock implements BlockTool {
         this.initialTitle = typeof data?.title === 'string' ? singleLineTitle(data.title).trim() : ''
 
         if (!readOnly) {
+            this.toolbar = api.toolbar
             enableParagraphFormatting(api)
         }
         this.sections = availableSections(config)
@@ -185,9 +187,8 @@ export class CalloutBlock implements BlockTool {
         const legacyId = typeof data?.id === 'string' ? data.id.trim() : ''
         this.dataId = legacyId && legacyId !== 'null' ? legacyId : block.id
         const text = typeof data?.text === 'string' ? data.text : ''
-        const placeholder = readOnly ? undefined : this.i18n.t(config?.placeholder ?? '')
 
-        this.element = this.createBlock(section, text, placeholder)
+        this.element = this.createBlock(section, text, config)
         if (config?.appearance === 'card') {
             this.element.classList.add(styles.card)
         }
@@ -268,7 +269,7 @@ export class CalloutBlock implements BlockTool {
     private createBlock(
         section: Section,
         text: string,
-        placeholder?: string,
+        config?: CalloutBlockConfig,
     ): HTMLDivElement {
         const wrapper = document.createElement('div')
         wrapper.classList.add(styles.ceColoredBlock)
@@ -282,11 +283,28 @@ export class CalloutBlock implements BlockTool {
         const icon = document.createElement('span')
         icon.classList.add(styles.ceColoredBlockIcon)
         icon.innerHTML = section.icon
-        header.append(icon, this.createTitle(this.i18n.t(section.headerText), content))
+        const body = document.createElement('div')
+        body.classList.add(styles.ceColoredBlockBody)
+        body.appendChild(content)
+
+        const toggle = config?.collapsible === true
+            ? this.createToggle(body, config.defaultCollapsed === true)
+            : undefined
+        header.append(icon, this.createTitle(this.i18n.t(section.headerText), content, toggle))
+        if (toggle) {
+            header.append(toggle)
+            // Editor.js skips buttons and can move the caret into the hidden body.
+            wrapper.addEventListener('keydown', (event) => {
+                if (event.key === 'Tab' || (event.target === toggle && !event.ctrlKey && !event.metaKey)) {
+                    event.stopPropagation()
+                }
+            })
+        }
 
         content.classList.add(styles.ceColoredBlockText)
         content.contentEditable = this.readOnly ? 'false' : 'true'
         if (!this.readOnly) {
+            content.dataset.placeholder = this.i18n.t(config?.placeholder ?? '')
             content.setAttribute('role', 'textbox')
             content.setAttribute('aria-multiline', 'true')
             content.setAttribute('aria-label', this.i18n.t('Callout text'))
@@ -325,25 +343,47 @@ export class CalloutBlock implements BlockTool {
                 }
             })
         }
-        if (placeholder !== undefined) {
-            content.dataset.placeholder = placeholder
-        }
 
         const fragment = sanitizeBlockHtml(text, 'stored')
         if (fragment) {
             content.appendChild(fragment)
         }
 
-        const body = document.createElement('div')
-        body.classList.add(styles.ceColoredBlockBody)
-        body.appendChild(content)
-
         wrapper.append(header, body)
 
         return wrapper
     }
 
-    private createTitle(defaultTitle: string, content: HTMLDivElement): HTMLHeadingElement {
+    private createToggle(body: HTMLDivElement, collapsed: boolean): HTMLButtonElement {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.classList.add(styles.toggle)
+        body.id = createDomId()
+        button.setAttribute('aria-controls', body.id)
+
+        const update = (hidden: boolean) => {
+            if (hidden && body.contains(body.ownerDocument.activeElement)) {
+                button.focus()
+            }
+            body.hidden = hidden
+            button.setAttribute('aria-expanded', String(!hidden))
+            button.setAttribute('aria-label', this.i18n.t(hidden ? 'Expand callout' : 'Collapse callout'))
+        }
+
+        update(collapsed)
+        button.addEventListener('click', () => {
+            // The floating Editor.js toolbar can cover the text after a resize on touch screens.
+            this.toolbar?.close()
+            update(!body.hidden)
+        })
+        return button
+    }
+
+    private createTitle(
+        defaultTitle: string,
+        content: HTMLDivElement,
+        toggle?: HTMLButtonElement,
+    ): HTMLHeadingElement {
         const heading = document.createElement('h3')
         heading.classList.add(styles.ceColoredBlockTitle)
 
@@ -379,6 +419,10 @@ export class CalloutBlock implements BlockTool {
             event.stopPropagation()
             if (!event.isComposing) {
                 event.preventDefault()
+                if (toggle?.getAttribute('aria-expanded') === 'false') {
+                    toggle.focus()
+                    return
+                }
                 content.focus()
                 // Firefox inserts a new line when the caret sits outside the final line's div.
                 let line = content

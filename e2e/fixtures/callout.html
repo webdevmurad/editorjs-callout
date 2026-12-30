@@ -25,11 +25,14 @@
                 ],
                 icons: { note: '📝' },
             } : undefined
-            const callout = custom || params.has('defaultVariant') || params.has('variants') || params.has('appearance')
+            const folding = params.has('collapsible') || params.has('defaultCollapsed')
+            const callout = folding || custom || params.has('defaultVariant') || params.has('variants') || params.has('appearance')
                 ? {
                     class: CalloutBlock,
                     config: {
                         ...custom,
+                        collapsible: params.has('collapsible'),
+                        defaultCollapsed: params.has('defaultCollapsed'),
                         appearance: params.get('appearance') ?? undefined,
                         defaultVariant: params.get('defaultVariant') ?? undefined,
                         variants: params.get('variants')?.split(','),
@@ -37,7 +40,10 @@
                 }
                 : CalloutBlock
             const messages = russian
-                ? { 'Callout title': 'Заголовок Callout', 'Callout text': 'Текст Callout' }
+                ? {
+                    'Callout title': 'Заголовок Callout', 'Callout text': 'Текст Callout',
+                    'Expand callout': 'Развернуть блок', 'Collapse callout': 'Свернуть блок',
+                }
                 : { 'Совет': 'Tip' }
             document.documentElement.lang = russian ? 'ru' : 'en'
 

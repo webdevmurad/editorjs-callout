@@ -111,6 +111,8 @@ import { CalloutBlock, type CalloutBlockConfig, type CalloutBlockData, type Call
 const tool: typeof CalloutBlock = CalloutBlock
 const config: CalloutBlockConfig = {
     placeholder: 'Write a callout',
+    collapsible: true,
+    defaultCollapsed: false,
     appearance: 'card',
     defaultVariant: 'warning',
     variants: ['warning', 'tip'] as const,
@@ -133,6 +135,8 @@ const missingIcon: CalloutBlockConfig = { customVariants: [{ code: 'new', title:
 const unknownIcon: CalloutBlockConfig = { icons: { other: 'x' } }
 // @ts-expect-error Only the built-in layouts are supported.
 const invalidAppearance: CalloutBlockConfig = { appearance: 'unknown' }
+// @ts-expect-error Collapse options are booleans.
+const invalidCollapse: CalloutBlockConfig = { defaultCollapsed: 'yes' }
 // @ts-expect-error Only the supported variant codes are valid defaults.
 const invalidConfig: CalloutBlockConfig = { defaultVariant: 'unknown' }
 // @ts-expect-error Without custom variants, only built-in codes are valid.
