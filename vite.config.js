@@ -4,13 +4,16 @@ import { defineConfig } from 'vite'
 export default defineConfig({
     build: {
         lib: {
-            entry: fileURLToPath(new URL('./callout-block.ts', import.meta.url)),
+            entry: {
+                'callout-block': fileURLToPath(new URL('./callout-block.ts', import.meta.url)),
+                renderer: fileURLToPath(new URL('./renderer.ts', import.meta.url)),
+                'renderer.browser': fileURLToPath(new URL('./renderer.browser.ts', import.meta.url)),
+            },
             formats: ['es'],
-            fileName: 'callout-block',
             cssFileName: 'style',
         },
         rolldownOptions: {
-            external: ['@editorjs/editorjs', 'dompurify'],
+            external: ['@editorjs/editorjs', 'dompurify', 'parse5'],
         },
     },
 })

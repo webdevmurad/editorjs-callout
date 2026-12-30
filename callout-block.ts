@@ -1,88 +1,17 @@
 import type { API, BlockTool, BlockToolConstructorOptions, SanitizerConfig } from '@editorjs/editorjs'
-import DOMPurify, { type Config as DOMPurifyConfig } from 'dompurify'
+import DOMPurify from 'dompurify'
 
 import { calloutBlockIcon } from './assets/blockIcon'
-import { BLOCKS_SECTION } from './sections.js'
+import {
+    availableSections, escapeText, hasText, singleLineTitle, textSanitizerRules,
+    type CalloutBlockConfig, type CalloutBlockData, type Section,
+} from './shared.js'
+import { sanitizeBlockHtml, sanitizeText } from './sanitize.js'
 import styles from './callout-block.module.css'
 
 export const CALLOUT_BLOCK_TYPE = 'calloutBlock'
 
-export type CalloutBlockData = {
-    id?: string | null
-    code?: string | null
-    title?: string | null
-    text?: string
-}
-
-type BuiltInCode = (typeof BLOCKS_SECTION)[number]['code']
-
-export type CalloutVariant<Code extends string = string> = {
-    code: Code
-    title: string
-    icon: string
-    accent?: string
-    surface?: string
-}
-
-type VariantChoices<Code extends string> = {
-    defaultVariant?: BuiltInCode | Code
-    variants?: readonly (BuiltInCode | Code)[]
-}
-
-export type CalloutBlockConfig<Code extends string = string> = {
-    placeholder?: string
-    appearance?: 'minimal' | 'card'
-    icons?: Partial<Record<BuiltInCode, string>>
-} & (
-    | (VariantChoices<never> & { customVariants?: undefined })
-    | (VariantChoices<Code> & { customVariants: readonly CalloutVariant<Code>[] })
-)
-
-type Section = {
-    code: string
-    headerText: string
-    icon: string
-    class?: string
-    accent?: string
-    surface?: string
-}
-
-// Editor.js inserts both menu titles and icons as HTML. Only bundled icons contain markup.
-function escapeText(text: string): string {
-    return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-}
-
-function hasText(value: unknown): value is string {
-    return typeof value === 'string' && value.trim() !== ''
-}
-
-function availableSections(config?: CalloutBlockConfig): readonly Section[] {
-    if (!config?.icons && !config?.customVariants) {
-        return BLOCKS_SECTION
-    }
-
-    const sections: Section[] = BLOCKS_SECTION.map((section) => {
-        const icon = config.icons?.[section.code]
-        return hasText(icon) ? { ...section, icon: escapeText(icon.trim()) } : section
-    })
-    if (Array.isArray(config.customVariants)) {
-        for (const variant of config.customVariants) {
-            if (!hasText(variant?.code) || !/^[a-z][a-z0-9_-]*$/.test(variant.code) ||
-                !hasText(variant.title) || !hasText(variant.icon) ||
-                sections.some((section) => section.code === variant.code)) {
-                continue
-            }
-            sections.push({
-                code: variant.code,
-                headerText: variant.title.trim(),
-                icon: escapeText(variant.icon.trim()),
-                accent: variant.accent,
-                surface: variant.surface,
-            })
-        }
-    }
-    return sections
-}
+export type { CalloutBlockConfig, CalloutBlockData, CalloutVariant } from './shared.js'
 
 function menuSections(config?: CalloutBlockConfig, sections = availableSections(config)): readonly Section[] {
     const variants = Array.isArray(config?.variants)
@@ -127,94 +56,8 @@ function createDomId(): string {
     return id
 }
 
-function singleLineTitle(title: string): string {
-    return title.replace(/[\r\n]+/g, ' ')
-}
-
 function syncTitleLayout(heading: HTMLElement, input: HTMLTextAreaElement): void {
     heading.dataset.title = input.value || input.placeholder
-}
-
-function textSanitizerRules(): Record<string, Record<string, true>> {
-    return {
-        a: { href: true },
-        b: {},
-        br: {},
-        div: {},
-        em: {},
-        i: {},
-        span: {},
-        strong: {},
-    }
-}
-
-function textSanitizerOptions(): DOMPurifyConfig {
-    const rules = textSanitizerRules()
-
-    return {
-        ALLOWED_TAGS: Object.keys(rules),
-        ALLOWED_ATTR: [],
-        ADD_ATTR: (name, tag) => rules[tag]?.[name] === true,
-        ALLOW_ARIA_ATTR: false,
-        ALLOW_DATA_ATTR: false,
-    }
-}
-
-function adjacentContent(element: Element, direction: 'previousSibling' | 'nextSibling'): ChildNode | null {
-    let sibling = element[direction]
-    while (sibling?.nodeType === element.TEXT_NODE && /^[\t\n\f\r ]*$/.test(sibling.textContent ?? '')) {
-        sibling.remove()
-        sibling = element[direction]
-    }
-    return sibling
-}
-
-function flattenBlocks(fragment: DocumentFragment, selector: string): void {
-    const document = fragment.ownerDocument
-    // Process children before their containers so adjacent blocks share a single break.
-    for (const block of Array.from(fragment.querySelectorAll(selector)).reverse()) {
-        const previous = adjacentContent(block, 'previousSibling')
-        const next = adjacentContent(block, 'nextSibling')
-        if (block.matches('th, td')) {
-            if (previous) {
-                block.before(' · ')
-            }
-            block.replaceWith(...block.childNodes)
-            continue
-        }
-
-        if (previous && previous.nodeName !== 'BR') {
-            block.before(document.createElement('br'))
-        }
-        if (next && next.nodeName !== 'BR') {
-            block.after(document.createElement('br'))
-        }
-        if ((previous || next) && block.innerHTML.trim() === '<br>') {
-            block.remove()
-            continue
-        }
-        // The boundary above already supplies a break after this line.
-        if (next && block.lastChild?.nodeName === 'BR') {
-            block.lastChild.remove()
-        }
-        block.replaceWith(...block.childNodes)
-    }
-}
-
-const importedBlockTags = ['p', 'ul', 'ol', 'li', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td']
-const importedBlockSelector = importedBlockTags.join(',')
-
-function sanitizeBlockHtml(html: string, source: 'inline' | 'stored'): DocumentFragment | null {
-    const fragment = DOMPurify.sanitize(html, {
-        ...textSanitizerOptions(),
-        ADD_TAGS: importedBlockTags,
-        RETURN_DOM_FRAGMENT: true,
-    })
-    // Keep Editor.js div-based lines intact unless there are imported blocks to flatten.
-    if (fragment && (source === 'inline' || fragment.querySelector(importedBlockSelector))) {
-        flattenBlocks(fragment, `div,${importedBlockSelector}`)
-    }
-    return fragment
 }
 
 function sanitizeInlineHtml(html: string, document: Document): string {
@@ -226,10 +69,6 @@ function sanitizeInlineHtml(html: string, document: Document): string {
     const content = document.createElement('span')
     content.appendChild(fragment)
     return content.textContent?.trim() || content.querySelector('br') ? content.innerHTML : ''
-}
-
-function sanitizeText(text: string): string {
-    return DOMPurify.sanitize(text, textSanitizerOptions())
 }
 
 // Editor.js 2.31.7 cleans conversion strings with the target's top-level rules.

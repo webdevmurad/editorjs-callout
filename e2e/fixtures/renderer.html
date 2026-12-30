@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+    <meta charset="utf-8">
+    <title>Standalone Callout renderer</title>
+    <div id="server"></div>
+    <div id="browser"></div>
+    <div id="reference"></div>
+    <script type="module">
+        import { renderCallout } from 'editorjs-callout/renderer'
+        import 'editorjs-callout/style.css'
+
+        window.renderCallout = renderCallout
+        window.loadReference = () => import('editorjs-callout')
+    </script>
+</html>
