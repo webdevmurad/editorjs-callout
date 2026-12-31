@@ -324,7 +324,11 @@ After `npm ci`, run `npm run check:size` on Node.js 24 to reproduce the bundle s
 | `dev`, all other changes or unknown diff | 4 | Same package checks plus Node.js 24 tests and separate Chromium, Firefox and WebKit jobs |
 | `main`, every change | 7 | All four jobs plus Node.js 20.19.0, 22.12.0 and 26 tests |
 
-Each job has a 10-minute timeout and uses `npm ci --ignore-scripts` to skip `prepare`. The Node.js 24 job reuses one build for the package, size and test steps. Playwright caches binaries per runner OS, architecture, browser and locked Playwright version. The setup step installs system dependencies on every run and logs cache status and elapsed time.
+Each job has a 10-minute timeout and uses `npm ci --ignore-scripts` to skip `prepare`. The Node.js 24 job reuses one build for the package, size and test steps.
+
+Chromium and Firefox cache browser binaries by runner OS, architecture, browser and locked Playwright version. Their setup steps install system dependencies on each run. WebKit runs in the [official Playwright image](https://playwright.dev/docs/docker) with the browser and system libraries preinstalled. It skips the browser cache and installation step.
+
+When updating Playwright, commit the updated `package-lock.json`. The Tests workflow uses the locked `playwright-core` version for both the cache keys and the `v<version>-noble` image tag. Check that Microsoft publishes that tag and that the WebKit job passes.
 
 To run the browser suite locally, install the Playwright browsers.
 
