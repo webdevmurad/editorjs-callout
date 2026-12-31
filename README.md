@@ -314,9 +314,17 @@ Run `npm ci` to install the locked dependencies and build the package. To rebuil
 
 Run `npm test` to rebuild the package and run the automated tests.
 
-After `npm ci`, run `npm run check:size` on Node.js 24 to reproduce the bundle size check that runs on every push and pull request. It compares two Vite production builds of Editor.js, one with Callout and one without. Each JS and CSS file is compressed separately with gzip level 9. The added size, including DOMPurify, must stay within 18 KiB (18,432 bytes).
+After `npm ci`, run `npm run check:size` on Node.js 24 to reproduce the bundle size check in the Tests workflow. It compares two Vite production builds of Editor.js, one with Callout and one without. Each JS and CSS file is compressed separately with gzip level 9. The added size, including DOMPurify, must stay within 18 KiB (18,432 bytes).
 
-GitHub Actions runs the tests on Node.js 20.19.0, 22.12.0, 24.x, and 26.x. Each test job uses `npm ci --ignore-scripts` to skip `prepare` and builds the library once. The main Node.js 24 job reuses the same build for package verification, size measurement, and Node.js tests. Chromium, Firefox, and WebKit run in separate jobs on Node.js 24.
+[Tests](.github/workflows/test.yml) runs on pushes to `dev` and `main` and on pull requests targeting either branch. Pushing a feature branch alone starts no tests. Updating a PR replaces its previous run without cancelling other PRs or branch builds.
+
+| Target | Jobs | Checks |
+| --- | ---: | --- |
+| `dev`, only `README.md` or `README.ru.md` changed, or both | 1 | Build on Node.js 24, install the archive in a clean project, verify TypeScript, both packaged READMEs and bundle size |
+| `dev`, all other changes or unknown diff | 4 | Same package checks plus Node.js 24 tests and separate Chromium, Firefox and WebKit jobs |
+| `main`, every change | 7 | All four jobs plus Node.js 20.19.0, 22.12.0 and 26 tests |
+
+Each job has a 10-minute timeout and uses `npm ci --ignore-scripts` to skip `prepare`. The Node.js 24 job reuses one build for the package, size and test steps. Playwright caches binaries per runner OS, architecture, browser and locked Playwright version. The setup step installs system dependencies on every run and logs cache status and elapsed time.
 
 To run the browser suite locally, install the Playwright browsers.
 
@@ -370,4 +378,4 @@ git push -u origin sync/release-vX.Y.Z
 
 Keep newer development changes when resolving conflicts. Verify that `package.json` and `package-lock.json` match the released version and that the install command in each README points to its tag.
 
-Open a pull request into `dev` and wait for the package contents check, all four Node.js runs, and the browser tests in Chromium, Firefox, and WebKit. Use **Create a merge commit** to preserve the release history from `main`. Verify the same checks on the resulting `dev` commit in GitHub Actions.
+Open a pull request into `dev` and wait for the four `dev` jobs to pass. Use **Create a merge commit** to preserve the release history from `main`. Verify the same checks on the resulting `dev` commit in GitHub Actions.

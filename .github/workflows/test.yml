@@ -2,18 +2,57 @@ name: Tests
 
 on:
   push:
+    branches: [dev, main]
   pull_request:
+    branches: [dev, main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      docs-only: ${{ steps.changes.outputs.docs-only }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # Include the PR merge base and the previous tip of multi-commit pushes.
+          fetch-depth: 0
+      - name: Detect README-only changes on dev
+        id: changes
+        if: github.base_ref == 'dev' || github.ref == 'refs/heads/dev'
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            [[ -n "$PR_BASE" && -n "$PR_HEAD" ]] || exit 0
+            range="$PR_BASE...$PR_HEAD"
+          else
+            [[ -n "$BEFORE" && -n "$GITHUB_SHA" ]] || exit 0
+            range="$BEFORE..$GITHUB_SHA"
+          fi
+          # Missing history, empty diffs and renames from code must never skip tests.
+          files="$RUNNER_TEMP/changed-files"
+          if ! git diff --no-renames --name-only -z "$range" -- > "$files" || [[ ! -s "$files" ]]; then
+            echo "No reliable diff. Running all dev checks."
+            exit 0
+          fi
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              README.md|README.ru.md) ;;
+              *) exit 0 ;;
+            esac
+          done < "$files"
+          echo "docs-only=true" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -22,12 +61,21 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Build Callout and verify package contents
         run: npm run pack:release -- "$RUNNER_TEMP"
+      - name: Verify both packaged READMEs
+        shell: bash
+        run: |
+          for file in README.md README.ru.md; do
+            tar -xOf "$RUNNER_TEMP"/editorjs-callout-*.tgz "package/$file" | cmp "$file" -
+          done
       - name: Check Callout bundle size
         run: node scripts/size/check.mjs
-      - run: node --test
+      - if: steps.changes.outputs.docs-only != 'true'
+        run: node --test
 
   node-compatibility:
+    if: github.base_ref == 'main' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -44,7 +92,10 @@ jobs:
       - run: npm test
 
   browser-tests:
+    needs: test
+    if: ${{ !cancelled() && needs.test.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -60,5 +111,21 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npx playwright install --with-deps --only-shell "$PLAYWRIGHT_PROJECT"
+      - name: Read locked Playwright version
+        id: playwright
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/playwright-core'].version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ matrix.browser }}-${{ steps.playwright.outputs.version }}
+      - name: Install system dependencies and any missing browser binaries
+        env:
+          CACHE_HIT: ${{ steps.browsers.outputs.cache-hit }}
+        run: |
+          # Playwright checks installed revisions before downloading binaries.
+          npx playwright install --with-deps --only-shell "$PLAYWRIGHT_PROJECT"
+          echo "$PLAYWRIGHT_PROJECT setup took ${SECONDS}s (cache hit: ${CACHE_HIT:-false})"
       - run: npm run test:browser -- --project="$PLAYWRIGHT_PROJECT"
