@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       docs-only: ${{ steps.changes.outputs.docs-only }}
+      playwright-version: ${{ steps.playwright.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -57,6 +58,11 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - name: Read locked Playwright version
+        id: playwright
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/playwright-core'].version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       # Skip prepare in each job. The first npm script builds the library and declarations.
       - run: npm ci --ignore-scripts
       - name: Build Callout and verify package contents
@@ -99,7 +105,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        browser: [chromium, firefox]
     env:
       PLAYWRIGHT_PROJECT: ${{ matrix.browser }}
     steps:
@@ -111,16 +117,11 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Read locked Playwright version
-        id: playwright
-        run: |
-          version=$(node -p "require('./package-lock.json').packages['node_modules/playwright-core'].version")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         id: browsers
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ matrix.browser }}-${{ steps.playwright.outputs.version }}
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ matrix.browser }}-${{ needs.test.outputs.playwright-version }}
       - name: Install system dependencies and any missing browser binaries
         env:
           CACHE_HIT: ${{ steps.browsers.outputs.cache-hit }}
@@ -129,3 +130,22 @@ jobs:
           npx playwright install --with-deps --only-shell "$PLAYWRIGHT_PROJECT"
           echo "$PLAYWRIGHT_PROJECT setup took ${SECONDS}s (cache hit: ${CACHE_HIT:-false})"
       - run: npm run test:browser -- --project="$PLAYWRIGHT_PROJECT"
+
+  webkit:
+    name: browser-tests (webkit)
+    needs: test
+    if: ${{ !cancelled() && needs.test.outputs.docs-only != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The image includes WebKit and its system libraries for this Playwright version.
+    container: mcr.microsoft.com/playwright:v${{ needs.test.outputs.playwright-version }}-noble
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:browser -- --project=webkit --workers=2
